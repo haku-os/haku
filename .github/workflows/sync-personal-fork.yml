@@ -1,0 +1,90 @@
+# Keeps this repo in step with StatIndet/daybook-vault without being a GitHub fork.
+#
+# `upstream` is a fast-forward mirror of StatIndet/daybook-vault `main`.
+# `master` carries the haku changes and is rebased onto `upstream` daily.
+# If the rebase conflicts, nothing is pushed and an issue is opened/updated.
+#
+# Secret FORK_SYNC_PAT (contents + issues, allowed to push to protected
+# `master`) is needed only if `master` is protected; otherwise GITHUB_TOKEN works.
+
+name: Sync with upstream
+
+on:
+  schedule:
+    # 04:00 America/El_Salvador (UTC-6) -> 10:00 UTC
+    - cron: "0 10 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+
+env:
+  UPSTREAM_REPO: StatIndet/daybook-vault
+  UPSTREAM_BRANCH: main
+  MIRROR_BRANCH: upstream
+  WORK_BRANCH: master
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.FORK_SYNC_PAT || github.token }}
+
+      - name: Mirror upstream, rebase master, push or open an issue
+        env:
+          GH_TOKEN: ${{ secrets.FORK_SYNC_PAT || github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git remote add real-upstream "https://github.com/${UPSTREAM_REPO}.git"
+          git fetch --no-tags real-upstream "${UPSTREAM_BRANCH}"
+          git fetch origin
+
+          if git show-ref --verify --quiet "refs/remotes/origin/${MIRROR_BRANCH}"; then
+            git checkout -B "${MIRROR_BRANCH}" "origin/${MIRROR_BRANCH}"
+            git merge --ff-only "real-upstream/${UPSTREAM_BRANCH}"
+          else
+            git checkout -B "${MIRROR_BRANCH}" "real-upstream/${UPSTREAM_BRANCH}"
+          fi
+
+          git checkout -B "${WORK_BRANCH}" "origin/${WORK_BRANCH}"
+
+          if git rebase "${MIRROR_BRANCH}"; then
+            git push origin "${MIRROR_BRANCH}"
+            git push --force-with-lease origin "${WORK_BRANCH}"
+            exit 0
+          fi
+
+          FILES="$(git diff --name-only --diff-filter=U || true)"
+          git rebase --abort
+          TITLE="[Conflicto Rebase] ${WORK_BRANCH} no se pudo rebasear sobre ${MIRROR_BRANCH}"
+          BODY="El rebase de \`${WORK_BRANCH}\` sobre \`${UPSTREAM_REPO}:${UPSTREAM_BRANCH}\` tuvo conflictos y no se hizo push.
+
+          Run: ${RUN_URL}
+
+          Archivos en conflicto:
+          \`\`\`
+          ${FILES:-(no listados)}
+          \`\`\`
+
+          Para resolverlo en local: \`git checkout ${WORK_BRANCH} && git rebase origin/${MIRROR_BRANCH}\`, resolver, \`git push --force-with-lease origin ${WORK_BRANCH}\`."
+
+          NUM="$(gh issue list --state open --limit 50 --json number,title \
+            --jq '[.[] | select(.title | startswith("[Conflicto Rebase]"))] | .[0].number // empty')"
+          if [[ -n "${NUM}" ]]; then
+            gh issue comment "${NUM}" --body "${BODY}"
+          else
+            gh issue create --title "${TITLE}" --body "${BODY}"
+          fi
+          exit 1
