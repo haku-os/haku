@@ -1,7 +1,7 @@
 ---
-title: 田野笔记
-summary: 记录日常观察，以及值得再查一次的问题。
+title: ハク | haku
+summary: Mi rice de Arch + niri, con notas sobre el vault, los dotfiles y la TUI.
 date: 2026-12-04
 ---
 
-雨后的同一条小路，常能看到不同的东西。我把较长的观察整理在[笔记](/notes/)，把当天的片段留在[随记](/memos/)。
+Este es el cuaderno de mi entorno Arch + niri. Aquí anoto cómo encajan el vault, los dotfiles (chezmoi) y la TUI, y qué voy cambiando.
