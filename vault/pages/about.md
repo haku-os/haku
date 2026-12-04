@@ -1,8 +1,8 @@
 ---
-title: 关于田野笔记
-summary: 这本笔记如何整理。
+title: Sobre haku
+summary: Cómo llevo este cuaderno.
 date: 2026-12-04
 lang: zh_CN
 ---
 
-我把散步途中看到的植物、水位和天气记在这里。[随记](/memos/)保留当天的观察；有了可供比较的记录后，再写成[文章](/notes/)。
+Llevo aquí las notas de mi configuración de Arch + niri. Lo que escribo se publica desde el vault con Daybook.

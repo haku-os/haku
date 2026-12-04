@@ -1,11 +1,11 @@
 site:
-  url: "https://example.com"
+  url: "https://daybook.25asab015.workers.dev"
   startedAt: "2026-12-04"
 
 profile:
   author:
-    name: "Notebook author"
-    logoText: "Field Notes"
+    name: "Roberto Flores"
+    logoText: "ハク | haku"
 
 stats:
   enabled: true
