@@ -1,3 +1,21 @@
+# ハク | haku
+
+ハク | haku — my Arch + niri rice: vault, dotfiles (chezmoi) y TUI.
+
+- `vault/` — the Daybook notebook, published at https://daybook.25asab015.workers.dev
+- `home/` — dotfiles managed with chezmoi
+- `tui/` — the terminal UI
+
+## How the site is built and kept in sync
+
+The site is a [Daybook](https://github.com/StatIndet/daybook) vault. Cloudflare Workers Builds builds `master` (`npm run build`) and deploys the Worker (`npm run deploy`).
+
+This repo is not a GitHub fork. The `upstream` branch mirrors [StatIndet/daybook-vault](https://github.com/StatIndet/daybook-vault) `main`, and `.github/workflows/sync-personal-fork.yml` rebases `master` onto it every day at 04:00 (America/El_Salvador). When the rebase conflicts, nothing is pushed and an issue is opened.
+
+The interface ships in Chinese and English only, so the site lands on the English edition at `/en_US/`.
+
+---
+
 # Daybook Vault
 
 Use this template to publish an Obsidian notebook with the [Daybook CLI](https://github.com/StatIndet/daybook).
