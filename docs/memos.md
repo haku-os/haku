@@ -3,66 +3,71 @@
 Guía para escribir una entrada en `vault/memos/`. Aplica **solo a memos**: las
 notes y pages tienen otro registro y otro propósito.
 
-Un memo no es un changelog ni un resumen de commits. Es la bitácora de una
-sesión: qué entendí, qué cambié en la arquitectura y por qué. Lo va a leer
-alguien que no conoce el repo, así que tiene que poder seguir la lógica sin el
-inventario de archivos.
+Un memo no es un changelog ni un tutorial. Es la bitácora de una sesión: lo que
+entendí, lo que cambié en la arquitectura y por qué.
 
-## Antes de escribir
+## La prueba del jefe
 
-- Leer los memos que ya están en `vault/memos/` y seguir su formato y su tono.
-- Nombre del archivo = título público: `YYYY-MM-DD sesion-N slug.md`.
-- Frontmatter mínimo: `date` (RFC3339), `tags: [bitacora]`, `location`,
-  `draft: false`. `draft: true` lo saca del build.
+Imaginá que tu jefe se para al lado de tu escritorio y pregunta “¿qué estás
+haciendo?”. El memo tiene que contestar eso en tres movimientos:
+
+1. **El problema.** Qué se veía mal, concreto y observable: “no podía escribir
+   en una carpeta compartida aunque pertenezco al grupo que tiene permiso”.
+2. **La causa.** Por qué pasaba, a nivel de modelo. No “falló el comando”:
+   “el ACL tenía la entrada correcta pero el mask la recortaba”.
+3. **La solución.** Qué decisión se tomó y dónde vive. No los 60 pasos: la idea
+   que resuelve el problema y por qué se resolvió ahí.
+
+El jefe tiene que poder entenderlo y contarlo después. Ni teoría vaga, ni el
+diff.
+
+## Contexto compartido: la familia `/z*`
+
+Si el memo toca el almacenamiento compartido, explicá el modelo antes del caso:
+son varias raíces (`/z*`) compartidas entre todas las PCs de la flota, con el
+mismo grupo, el mismo ACL y el mismo contenido. Esa familia es un concepto, no
+un inventario: nunca listes qué repos o datos viven dentro de cada raíz.
 
 ## Audiencia y voz
 
 - Escribir para alguien que no conoce el repo.
 - Primera persona, conversacional: como quien le explica a una persona.
-- No usar tono de changelog ni de informe automático.
-
-## Qué contar
-
-- El modelo mental: qué es el sistema, qué frontera se movió, qué invariante se
-  respetó.
-- Por qué el cambio va donde va (el molde, el manifiesto, el hijo, la flota).
-- El impacto: qué deja de romperse y en qué máquinas.
-- Las regresiones revisadas, si las hubo.
-
-Lo que **no** va:
-
-- El “cómo” de la implementación: comandos, detalles internos, errores crudos.
-- Un síntoma puntual, salvo que haga falta para entender el problema.
-
-## Precisión técnica
-
-- Definir el término la primera vez que aparece.
-- Citar ADRs o documentación pública cuando la decisión ya está formalizada.
-- Si el concepto no es familiar, usar una analogía de ingeniería (por ejemplo,
-  manifiesto vs. estado instalado) antes de ir al detalle.
+- Precisión de ingeniería: definir el término la primera vez, citar el ADR si
+  la decisión ya está formalizada, usar una analogía antes del detalle.
 
 ## Privacidad: concepto sí, inventario no
 
-Se puede nombrar la familia o el rol para que se entienda la lógica:
+Se puede nombrar la familia o el rol: `HR-*`, `PJ-*`, “el molde”, “el home
+repo”, “la flota”, “las raíces compartidas”.
 
-- `HR-*`, `PJ-*`, “el molde”, “el home repo”, “la flota”, “el producto”.
-
-Lo que no va es el nombre exacto del ingrediente:
-
-- Repo, rama, PR, ruta o SHA de algo privado.
-- Enlaces a repos o PRs privados.
+No va el nombre exacto del ingrediente: repo, rama, PR, ruta o SHA de algo
+privado. Tampoco enlaces a repos o PRs privados.
 
 La prueba: si el nombre se puede reemplazar por un placeholder sin perder la
-idea, va placeholder. El lector tiene que quedarse con la **receta mental**, no
-con la lista de ingredientes.
+idea, va placeholder. El lector tiene que quedarse con la receta mental, no con
+la lista de ingredientes. Fuentes públicas sí se pueden linkear.
 
-Fuentes públicas sí se pueden linkear.
+## Formato
+
+- Nombre del archivo = título público: `YYYY-MM-DD sesion-N slug.md`.
+- Frontmatter mínimo: `date` (RFC3339), `tags: [bitacora]`, `location`,
+  `draft: false`. `draft: true` lo saca del build.
 
 ## Estructura
 
-1. Un párrafo de contexto: qué es el sistema y qué hizo esta sesión.
-2. Una sección por tema arquitectónico, no una por commit.
-3. Un cierre con lo que sigue.
+1. Un párrafo de contexto: qué es el sistema y qué pasó.
+2. El problema, concreto.
+3. La causa, en términos de arquitectura.
+4. La solución: la decisión y dónde vive.
+5. Qué queda garantizado y qué sigue.
+
+Una sección por tema arquitectónico, nunca una por commit.
+
+## Qué no contar
+
+- Los pasos de implementación: comandos, errores crudos, archivos uno por uno.
+- Un síntoma puntual, salvo que haga falta para entender el problema.
+- El inventario de repos, ramas o rutas privadas.
 
 ## Flujo de trabajo
 
@@ -75,8 +80,9 @@ Fuentes públicas sí se pueden linkear.
 
 ## Checklist final
 
-- [ ] ¿Se entiende sin conocer el repo?
-- [ ] ¿Explica arquitectura y no pasos?
+- [ ] ¿Se entiende cuál fue el problema, por qué pasó y cómo se resolvió?
+- [ ] ¿Explica la arquitectura y no los pasos?
+- [ ] ¿Si toca `/z*`, está explicado como familia compartida y no como inventario?
 - [ ] ¿Los nombres privados son conceptos y no identificadores?
 - [ ] ¿Los enlaces son solo públicos?
 - [ ] ¿Hay una sección por tema y no por commit?
