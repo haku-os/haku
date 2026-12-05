@@ -228,6 +228,7 @@ En Omarchy/Arch: `make og` **sin** `--user-deps`.
 - Template vault: https://github.com/StatIndet/daybook-vault (rama local `upstream`)
 - Ejemplo vivo de home con calendario + cards: https://daybook.page/en_US/
 - Make/README de haku: targets `doctor`, `install`, `og`, `build`, `dev`, `up`, `test`, `verify`, `deploy`
+- Migración / lenguaje del programa (Craftspace, no duplicar aquí): `robert-flo/HR-HAKU` → `GLOSSARY.md` + `docs/adr/0001-craftspace-y-producto.md` + `docs/adr/0002-migracion-extractiva-legacy-freeze.md`
 
 ## Qué no hacer
 
