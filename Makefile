@@ -25,9 +25,10 @@ include make/doctor.mk
 include make/dev.mk
 include make/quality.mk
 include make/deploy.mk
+include make/shared-acl.mk
 
 .PHONY: help
-help: help-doctor help-dev help-quality help-deploy
+help: help-doctor help-dev help-quality help-deploy help-shared-acl
 	@printf "\n$(GREEN) ✓ listo$(NC)\n"
 	@printf "\n$(YELLOW)📋 Acciones rápidas:$(NC)\n"
 	@printf "$(DIM)────────────────────────────────────────────────────────────────────────────────$(NC)\n"
