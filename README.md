@@ -2,7 +2,7 @@
 
 ハク | haku — my Arch + niri rice: vault, dotfiles (chezmoi) y TUI.
 
-- `vault/` — the Daybook notebook, published at https://daybook.25asab015.workers.dev
+- `vault/` — the Daybook notebook, published at https://haku.25asab015.workers.dev
 - `home/` — dotfiles managed with chezmoi
 - `tui/` — the terminal UI
 
