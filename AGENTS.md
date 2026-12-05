@@ -27,6 +27,7 @@ Roberto puede pedir combos así. Cada ítem apunta a una sección de abajo:
 | `stats` | Vistas / online / likes | ya `stats.enabled: true`; Worker + D1 |
 | `embeds` | YouTube, Bilibili, Spotify, etc. | shortcodes `::…{}` en pages/notes/memos |
 | `contenido` | Texto, links, callouts, galleries | Markdown del home / notes / memos |
+| `memo` / `bitacora` | Entrada en la timeline de memos | `vault/memos/*.md` + `docs/memos.md` |
 
 Ejemplo de pedido: «leé AGENTS.md y vamos con cards (haku, haku-arch) y avatar».
 
@@ -34,7 +35,7 @@ Ejemplo de pedido: «leé AGENTS.md y vamos con cards (haku, haku-arch) y avatar
 
 - Home EN/ES: intro + `::github-contributions{user="robert-flo" live="true"}` (calendario ya visible)
 - Notas publicadas: solo `vault/notes/Hola haku.md` (demos del starter borrados)
-- Memos: `vault/memos/2026-12-04.md` (bitácora, tag `#bitacora`)
+- Memos: bitácora en `vault/memos/` (tag `#bitacora`; regla en `docs/memos.md`)
 - `wrangler.jsonc`: `vars.GITHUB_USERNAME = "robert-flo"`, binding `GITHUB_CACHE`, cron horario para refrescar contribuciones
 - `daybook.yaml`: `stats.enabled: true`, `comment.enabled: false`, **sin** `github.username` todavía
 - No hay cards `::github{…}` en el home todavía
@@ -197,6 +198,19 @@ privacy:
 - `pinned: true` fija la note arriba en Notas (estrella) o el memo arriba en la timeline; `pinned: false` o omitir = normal
 - Memos: `tags`, `location`, `updated` opcionales; no van al Archivo
 - Notes: `tags`, `summary`, `lang`, `updated`, etc.
+
+## Memos (bitácora)
+
+Scope: solo `vault/memos/`. Antes de escribir, leé `docs/memos.md` y los memos
+existentes: la regla completa (audiencia, voz, privacidad, flujo) vive ahí.
+Resumen:
+
+- Explicá la arquitectura, no el “cómo” de los cambios.
+- Concepto sí (`HR-*`, `PJ-*`, “el molde”, “la flota”); inventario no (repo,
+  rama, PR, ruta o SHA exactos).
+- Borrador en el chat → aprobación → archivo → `make build` → preview local →
+  commit.
+- Al publicar: push y merge con squash commit.
 
 ## Verificación local (obligatoria tras cambiar home/embeds)
 
