@@ -14,6 +14,12 @@ SHELL := bash
 # CLI local, se puede sobreescribir: make build DAYBOOK=/ruta/al/binario
 DAYBOOK ?= ./.daybook/bin/daybook
 
+# wrangler dev usa 8787 por defecto (wrangler.jsonc no fija puerto).
+# El Worker redirige / a /en_US/ y sirve public/ por el binding ASSETS.
+DEV_PORT ?= 8787
+DEV_PATH ?= /en_US/
+SITE_URL ?= http://localhost:$(DEV_PORT)$(DEV_PATH)
+
 # Modular includes
 include make/doctor.mk
 include make/dev.mk
@@ -25,11 +31,12 @@ help: help-doctor help-dev help-quality help-deploy
 	@printf "\n$(GREEN) ✓ listo$(NC)\n"
 	@printf "\n$(YELLOW)📋 Acciones rápidas:$(NC)\n"
 	@printf "$(DIM)────────────────────────────────────────────────────────────────────────────────$(NC)\n"
-	@printf " • diagnosticar entorno: $(BLUE)make doctor$(NC)\n"
-	@printf " • instalar dependencias y el CLI: $(BLUE)make install$(NC)\n"
-	@printf " • instalar Playwright/Chromium: $(BLUE)make og OG_FLAGS=--user-deps$(NC)\n"
-	@printf " • compilar el sitio: $(BLUE)make build$(NC)\n"
-	@printf " • previsualizar estático: $(BLUE)make serve$(NC)\n"
-	@printf " • Worker local (stats y likes): $(BLUE)make dev$(NC)\n"
-	@printf " • tests: $(BLUE)make test$(NC)\n"
-	@printf " • verificación completa: $(BLUE)make verify$(NC)\n\n"
+	@printf "  De un clone fresco al sitio en el browser:\n"
+	@printf "  1. $(BLUE)make doctor$(NC)\n"
+	@printf "  2. $(BLUE)make install$(NC)\n"
+	@printf "  3. $(BLUE)make og OG_FLAGS=--user-deps$(NC)\n"
+	@printf "  4. $(BLUE)make build$(NC)\n"
+	@printf "  5. $(BLUE)make dev$(NC)  →  $(CYAN)$(SITE_URL)$(NC)\n"
+	@printf "     $(DIM)Worker completo, con stats y likes. O todo el camino de una vez:$(NC) $(BLUE)make up$(NC)\n"
+	@printf "  Alternativa sin Worker: $(BLUE)make serve$(NC)  →  $(CYAN)http://localhost:1313$(NC)\n"
+	@printf "  Antes de un PR: $(BLUE)make test$(NC)  /  $(BLUE)make verify$(NC)\n\n"

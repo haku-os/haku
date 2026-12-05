@@ -18,22 +18,23 @@ The interface ships in Chinese and English only, so the site lands on the Englis
 
 El desarrollo local va por Make, con rutas relativas al repo. Si estás trabajando en un fork del CLI, podés apuntar `DAYBOOK` a ese binario.
 
+De un clone fresco al sitio en el browser:
+
 ```bash
-make doctor              # revisa Node, npm, wrangler, chezmoi y el CLI
-make install             # npm ci y el CLI fijado en .daybook-version
-make og                  # Playwright y Chromium (OG_FLAGS=--user-deps o --with-deps)
-make build               # daybook build (VERBOSE=1 para más detalle)
-make serve               # previsualización estática en http://localhost:1313 (ADDR=host:puerto)
-make dev                 # wrangler dev: Worker completo, stats y likes
-make test                # test:worker y test:runtime
-make verify              # build + test
-make version             # versión del CLI
-make clean               # borra public/
-make migrate CONFIRM=1   # migraciones D1 remotas (producción)
-make deploy CONFIRM=1    # migrate + wrangler deploy
+make doctor                         # revisa Node, npm, wrangler, chezmoi y el CLI
+make install                        # npm ci y el CLI fijado en .daybook-version
+make og OG_FLAGS=--user-deps        # Playwright y Chromium
+make build                          # daybook build (VERBOSE=1 para más detalle)
+make dev                            # wrangler dev: Worker completo, stats y likes
 ```
 
-`migrate` y `deploy` tocan el D1 y el Worker en producción, así que piden `CONFIRM=1`.
+`make dev` sirve el `public/` compilado (binding `ASSETS` en `wrangler.jsonc`) en [http://localhost:8787/en_US/](http://localhost:8787/en_US/). El puerto 8787 es el de wrangler; el Worker redirige `/` a la edición en inglés. `make up` corre esos cinco pasos en orden y abre el mismo URL (salta `install` y `og` si ya están listos).
+
+Sin el Worker, `make serve` previsualiza el sitio estático en [http://localhost:1313](http://localhost:1313) (`ADDR=host:puerto` para cambiarlo).
+
+Antes de un PR: `make test` (worker y runtime) o `make verify` (build + test).
+
+Otros targets: `make version`, `make clean` (borra `public/`), `make migrate CONFIRM=1` y `make deploy CONFIRM=1`. Estos dos últimos tocan el D1 y el Worker en producción, así que piden `CONFIRM=1`.
 
 
 ---
