@@ -14,6 +14,28 @@ This repo is not a GitHub fork. The `upstream` branch mirrors [StatIndet/daybook
 
 The interface ships in Chinese and English only, so the site lands on the English edition at `/en_US/`.
 
+## Desarrollo
+
+El desarrollo local va por Make, con rutas relativas al repo. Si estás trabajando en un fork del CLI, podés apuntar `DAYBOOK` a ese binario.
+
+```bash
+make doctor              # revisa Node, npm, wrangler, chezmoi y el CLI
+make install             # npm ci y el CLI fijado en .daybook-version
+make og                  # Playwright y Chromium (OG_FLAGS=--user-deps o --with-deps)
+make build               # daybook build (VERBOSE=1 para más detalle)
+make serve               # previsualización estática en http://localhost:1313 (ADDR=host:puerto)
+make dev                 # wrangler dev: Worker completo, stats y likes
+make test                # test:worker y test:runtime
+make verify              # build + test
+make version             # versión del CLI
+make clean               # borra public/
+make migrate CONFIRM=1   # migraciones D1 remotas (producción)
+make deploy CONFIRM=1    # migrate + wrangler deploy
+```
+
+`migrate` y `deploy` tocan el D1 y el Worker en producción, así que piden `CONFIRM=1`.
+
+
 ---
 
 # Daybook Vault
