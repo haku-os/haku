@@ -96,9 +96,7 @@ doctor: ## Auditar el entorno de desarrollo
 	exit 1; \
 	fi
 	@printf "\n$(GREEN) ✓ diagnóstico finalizado$(NC)\n"
-	@printf "\n$(YELLOW)📋 Acciones rápidas:$(NC)\n"
-	@printf "$(DIM)────────────────────────────────────────────────────────────────────────────────$(NC)\n"
-	@printf "  • instalar dependencias y el CLI: $(BLUE)make install$(NC)\n\n"
+	@printf "  Siguiente paso, o el camino completo: $(BLUE)make install$(NC)  /  $(BLUE)make up$(NC)\n\n"
 
 # ═══════════════════════════════════════════════════════════════
 # 📦 INSTALL
