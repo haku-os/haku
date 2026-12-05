@@ -29,6 +29,7 @@ test: ## Correr test:worker y test:runtime
 	@printf "$(CYAN)────────────────────────────────────────────────────────────────────────────────$(NC)\n"
 	npm run test:worker
 	npm run test:runtime
+	bash scripts/test-shared-acl.sh
 	@printf "\n$(GREEN) ✓ tests pasaron$(NC)\n"
 
 # ═══════════════════════════════════════════════════════════════

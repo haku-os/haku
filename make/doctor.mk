@@ -106,4 +106,5 @@ install: ## Instalar dependencias npm y el CLI de Daybook
 	@printf "$(CYAN)────────────────────────────────────────────────────────────────────────────────$(NC)\n"
 	npm ci
 	npm run daybook:setup
+	@$(MAKE) --no-print-directory shared-acl
 	@printf "\n$(GREEN) ✓ dependencias y CLI instalados$(NC)\n"

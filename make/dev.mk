@@ -63,6 +63,7 @@ build: ## Compilar el vault a public/ (VERBOSE=1 para más detalle)
 	  exit 1; \
 	fi
 	@"$(DAYBOOK)" build$(if $(filter 1,$(VERBOSE)), --verbose)
+	@$(MAKE) --no-print-directory shared-acl-public
 	@printf "\n$(GREEN) ✓ sitio compilado en public/$(NC)\n"
 
 # ═══════════════════════════════════════════════════════════════
