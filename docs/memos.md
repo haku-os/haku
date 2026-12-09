@@ -59,9 +59,17 @@ la lista de ingredientes. Fuentes públicas sí se pueden linkear.
 2. El problema, concreto.
 3. La causa, en términos de arquitectura.
 4. La solución: la decisión y dónde vive.
-5. Qué queda garantizado y qué sigue.
+5. Qué queda garantizado.
 
 Una sección por tema arquitectónico, nunca una por commit.
+
+El memo gira alrededor de una sola idea: la decisión que cambió el modelo. Si
+la sesión tuvo varias decisiones independientes, cada una tiene su sección,
+pero el título y el arranque nombran la principal.
+
+No cerrar con una lista de pendientes: el memo registra lo entendido y lo
+decidido, no un plan. Si algo queda abierto, que sea una línea de contexto y no
+un checklist que haga parecer el trabajo incompleto.
 
 ## Qué no contar
 
