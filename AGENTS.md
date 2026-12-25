@@ -8,9 +8,19 @@ Guía para agentes que trabajan este repo. Si Roberto dice «leé el AGENTS.md y
 - Rama por defecto: `master` (nunca `main`)
 - Sitio público: https://haku.25asab015.workers.dev (aterriza en `/en_US/`)
 - Stack del notebook: [Daybook](https://github.com/StatIndet/daybook) + vault Obsidian en `vault/` + Worker Cloudflare (`worker/`, `wrangler.jsonc`)
-- También viven acá: `home/` (dotfiles chezmoi) y `tui/` (CLI/TUI); esta ficha se centra en el **vault / home del sitio**
+- Esqueletos iniciales: `cli/`, `dotfiles/`, `home/` (chezmoi) y `tui/`; esta ficha gobierna el **vault / sitio del cuaderno**
 - CLI fijado en `.daybook-version` (ej. `v2026.12.04`); binario local en `./.daybook/bin/daybook` tras `make install`
 - La rama `upstream` espeja [StatIndet/daybook-vault](https://github.com/StatIndet/daybook-vault) `main`; un workflow diario rebasea `master` sobre ese espejo. El home del template upstream **no** trae cards de repos ni calendario: eso se agrega en el vault de haku
+
+## Rol y alcance
+
+`haku-os/haku` es el **Cuaderno canónico** de toda la estación de trabajo: abarca tanto `haku-os` (entorno de escritorio y UX) como `kaku-app` (flujo de desarrollo agéntico que opera sobre `haku-os`).
+
+- Vocabulario canónico: [`GLOSSARY.md`](./GLOSSARY.md) · Decisión: [`docs/adr/0001-cuaderno-canonico-unico.md`](./docs/adr/0001-cuaderno-canonico-unico.md).
+- **`vault/memos/`**: **Memos** (diario cronológico de sesiones). Regla en [`docs/memos.md`](./docs/memos.md); skill `/ro-to-memo` en [`robert-flo/skills`](https://github.com/robert-flo/skills).
+- **`vault/notes/`**: **Runbooks** vivos de arquitectura y operación (actualizados *in place*, con Mermaid, MOCs y verificación; skill `/ro-to-runbook`) y **Notas** customer-facing para una máquina limpia (skill `/ro-to-note`).
+- **Sin jerarquía rígida pre-fijada:** carpetas y MOCs nacen orgánicamente conforme se documenta cada subsistema.
+- **Privacidad (repo público):** enlazar únicamente repositorios y recursos públicos; nunca nombrar ni enlazar repositorios privados, inventarios internos ni secretos.
 
 ## Cómo pedirle trabajo a un agente (menú mental)
 
@@ -27,15 +37,16 @@ Roberto puede pedir combos así. Cada ítem apunta a una sección de abajo:
 | `stats` | Vistas / online / likes | ya `stats.enabled: true`; Worker + D1 |
 | `embeds` | YouTube, Bilibili, Spotify, etc. | shortcodes `::…{}` en pages/notes/memos |
 | `contenido` | Texto, links, callouts, galleries | Markdown del home / notes / memos |
+| `runbook` / `nota` | Runbook vivo de arquitectura o guía en `vault/notes/` | `vault/notes/*.md` + `/ro-to-runbook` o `/ro-to-note` |
 | `memo` / `bitacora` | Entrada en la timeline de memos | `vault/memos/*.md` + `docs/memos.md` |
 
 Ejemplo de pedido: «leé AGENTS.md y vamos con cards (haku, haku-arch) y avatar».
 
 ## Estado actual de haku (no inventar lo contrario)
 
-- Home EN/ES: intro + `::github-contributions{user="robert-flo" live="true"}` (calendario ya visible)
-- Notas publicadas: solo `vault/notes/Hola haku.md` (demos del starter borrados)
-- Memos: bitácora en `vault/memos/` (tag `#bitacora`; regla en `docs/memos.md`)
+- Home y About EN/ES: alineados al **Cuaderno canónico** (`haku-os` + `kaku-app`) + `::github-contributions{user="robert-flo" live="true"}` (calendario visible)
+- Notas publicadas: `vault/notes/Hola haku.md` (los runbooks y MOCs crecen orgánicamente; demos del starter borrados)
+- Memos: bitácora activa en `vault/memos/` (tag `#bitacora`; regla en `docs/memos.md`)
 - `wrangler.jsonc`: `vars.GITHUB_USERNAME = "robert-flo"`, binding `GITHUB_CACHE`, cron horario para refrescar contribuciones
 - `daybook.yaml`: `stats.enabled: true`, `comment.enabled: false`, **sin** `github.username` todavía
 - No hay cards `::github{…}` en el home todavía
@@ -199,6 +210,12 @@ privacy:
 - Memos: `tags`, `location`, `updated` opcionales; no van al Archivo
 - Notes: `tags`, `summary`, `lang`, `updated`, etc.
 
+## Runbooks y Notas (`vault/notes/`)
+
+- **Runbooks** de arquitectura y operación (Mermaid, MOCs, verificación) y **Notas** customer-facing siguen las skills `/ro-to-runbook` y `/ro-to-note` en [`robert-flo/skills`](https://github.com/robert-flo/skills).
+- El **filename** (sin `.md`) es el título público y la ruta relativa bajo `vault/notes/` es la URL permanente: actualizá *in place*, sin renombrar ni duplicar por fecha.
+- Usá wikilinks `[[...]]` (compatibles con Obsidian y `/graph`); nunca URIs `obsidian://`.
+
 ## Memos (bitácora)
 
 Scope: solo `vault/memos/`. Antes de escribir, leé `docs/memos.md` y los memos
@@ -206,8 +223,7 @@ existentes: la regla completa (audiencia, voz, privacidad, flujo) vive ahí.
 Resumen:
 
 - Explicá la arquitectura, no el “cómo” de los cambios.
-- Concepto sí (`HR-*`, `PJ-*`, “el molde”, “la flota”); inventario no (repo,
-  rama, PR, ruta o SHA exactos).
+- Concepto sí («el almacenamiento compartido», «el plano de control», «el molde», «la flota»); inventario no (repo, rama, PR, ruta o SHA exactos de algo privado).
 - Borrador en el chat → aprobación → archivo → `make build` → preview local →
   commit.
 - Al publicar: push y merge con squash commit.
@@ -238,11 +254,12 @@ En Omarchy/Arch: `make og` **sin** `--user-deps`.
 
 ## Fuentes de verdad externas
 
+- Vocabulario y decisión del cuaderno único: [`GLOSSARY.md`](./GLOSSARY.md) · [`docs/adr/0001-cuaderno-canonico-unico.md`](./docs/adr/0001-cuaderno-canonico-unico.md) · [`docs/memos.md`](./docs/memos.md)
+- Skills de documentación (`/ro-to-memo`, `/ro-to-runbook`, `/ro-to-note`): https://github.com/robert-flo/skills
 - Daybook CLI / docs: https://github.com/StatIndet/daybook (README + `internal/markdown/embeds.go`)
 - Template vault: https://github.com/StatIndet/daybook-vault (rama local `upstream`)
 - Ejemplo vivo de home con calendario + cards: https://daybook.page/en_US/
 - Make/README de haku: targets `doctor`, `install`, `og`, `build`, `dev`, `up`, `test`, `verify`, `deploy`
-- Migración / lenguaje del programa (Craftspace, no duplicar aquí): `robert-flo/HR-HAKU` → `GLOSSARY.md` + `docs/adr/0001-craftspace-y-producto.md` + `docs/adr/0002-migracion-extractiva-legacy-freeze.md`
 
 ## Qué no hacer
 
