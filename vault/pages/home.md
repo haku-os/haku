@@ -1,9 +1,9 @@
 ---
 title: ハク | haku
-summary: Mi rice de Arch + niri, con notas sobre el vault, los dotfiles y la TUI.
+summary: Cuaderno canónico de mi estación de trabajo (haku-os) y mi flujo de desarrollo agéntico (kaku-app).
 date: 2026-12-04
 ---
 
-Este es el cuaderno de mi entorno Arch + niri. Aquí anoto cómo encajan el vault, los dotfiles (chezmoi) y la TUI, y qué voy cambiando.
+Este es el cuaderno canónico de mi estación de trabajo (**haku-os**) y de mi flujo de desarrollo agéntico (**kaku-app**). En [notas](/notes/) viven los runbooks vivos de arquitectura y guías reproducibles; en [memos](/memos/), el diario de las decisiones de cada sesión.
 
 ::github-contributions{user="robert-flo" live="true"}
