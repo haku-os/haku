@@ -60,10 +60,24 @@ cat > "$sandbox_bin/pacman" <<EOF
 #!/usr/bin/env bash
 set -Eeuo pipefail
 db="$sandbox_db/installed"
-if [[ \${1:-} == -Q && -n \${2:-} ]]; then
-  awk -v pkg="\$2" '\$1 == pkg { print; found=1; exit } END { exit !found }' "\$db"
-  exit \$?
-fi
+case "\${1:-}" in
+  -Q)
+    [[ -n \${2:-} ]] || exit 0
+    awk -v pkg="\$2" '\$1 == pkg { print; found=1; exit } END { exit !found }' "\$db"
+    exit \$?
+    ;;
+  -Qi|-Si)
+    # Simula paquetes de terceros ya presentes y sin pendientes en el sandbox.
+    exit 0
+    ;;
+  -Qu)
+    exit 1
+    ;;
+  -S)
+    printf 'pacman %s\\n' "\$*" >> "$sandbox_log/pacman.log"
+    exit 0
+    ;;
+esac
 exit 0
 EOF
 
@@ -134,6 +148,16 @@ case "\${1:-}" in
     shift
     exec "$sandbox_bin/systemctl" "\$@"
     ;;
+  pacman)
+    shift
+    exec "$sandbox_bin/pacman" "\$@"
+    ;;
+  -n)
+    exit 0
+    ;;
+  -v)
+    exit 0
+    ;;
   shared_dir)
     shift
     exec /usr/bin/sudo -- env \
@@ -143,7 +167,13 @@ case "\${1:-}" in
       "$sandbox_root/opt/shared_dir/shared_dir" "\$@"
     ;;
   *)
-    exec /usr/bin/sudo "\$@"
+    for _arg in "\$@"; do
+      if [[ "\$_arg" == *"$sandbox_root"* ]]; then
+        exec /usr/bin/sudo "\$@"
+      fi
+    done
+    printf 'sandbox sudo blocked: %s\\n' "\$*" >&2
+    exit 0
     ;;
 esac
 EOF
@@ -173,7 +203,7 @@ printf 'git %s\\n' "\$*" >> "$sandbox_log/git.log"
 
 for arg in "\$@"; do
   case "\$arg" in
-    *aur-shared_dir-arch*|*aur-synchub-arch*)
+    *aur-shared_dir-arch*|*aur-synchub-arch*|*aur-google-dev-arch*)
       exec /usr/bin/git "\$@"
       ;;
   esac
@@ -223,10 +253,16 @@ fi
 exec /usr/bin/git "\$@"
 EOF
 
+cat > "$sandbox_bin/google-dev-setup" <<EOF
+#!/usr/bin/env bash
+printf 'google-dev-setup %s\\n' "\$*" >> "$sandbox_log/google-dev.log"
+EOF
+
 : > "$sandbox_log/git.log"
+: > "$sandbox_log/google-dev.log"
 touch "$sandbox_db/gitconfig"
 
-chmod +x "$sandbox_bin/pacman" "$sandbox_bin/makepkg" "$sandbox_bin/systemctl" "$sandbox_bin/sudo" "$sandbox_bin/getent" "$sandbox_bin/git"
+chmod +x "$sandbox_bin/pacman" "$sandbox_bin/makepkg" "$sandbox_bin/systemctl" "$sandbox_bin/sudo" "$sandbox_bin/getent" "$sandbox_bin/git" "$sandbox_bin/google-dev-setup"
 
 # Sembrar estado previo con permisos rotos, carpetas existentes y exclusiones.
 sudo mkdir -p \
@@ -495,7 +531,7 @@ if [[ -x "$sandbox_bin/synchub" ]]; then
   if SYNCHUB_CONF_DIR="$sandbox_root/etc/synchub/targets.d" \
     SYNCHUB_STATE_DIR="$sandbox_root/z-drive/.sync-state" \
     SYNCHUB_DRIVE_ROOT="$sandbox_root/z-drive" \
-    "$sandbox_bin/synchub" all --dry-run >/dev/null 2>&1; then
+    "$sandbox_bin/synchub" all --dry-run </dev/null >/dev/null 2>&1; then
     ok "synchub all --dry-run ejecuta limpio en sandbox"
   else
     mal "synchub all --dry-run falló en sandbox"
