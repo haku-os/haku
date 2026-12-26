@@ -38,8 +38,5 @@ fi
 
 cp -r "$src/." "$ART_DIR/"
 
-chgrp -R wheel "$ART_DIR" 2>/dev/null || true
-chmod -R g+rX,o-rwx "$ART_DIR" 2>/dev/null || true
-
 count="$(find "$ART_DIR" -type f | wc -l | tr -d ' ')"
 echo "==> [chezmoi] pixel-art: $count archivos instalados en $ART_DIR."
