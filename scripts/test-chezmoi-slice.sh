@@ -688,5 +688,204 @@ else
   mal "documentación del slice no nombra haku-os/aur-shared_dir y haku-os/aur-shared_dir-arch"
 fi
 
+# 11. Confirmar que workstation, rf-dotfiles y kaku ya no crean /z*.
+# Árboles: env WORKSTATION_ROOT / RF_DOTFILES_ROOT / KAKU_BOARD_DATA_ROOT, o hermanos del clone.
+haku_parent="$(cd "$REPO_ROOT/.." && pwd)"
+WORKSTATION_ROOT="${WORKSTATION_ROOT:-$haku_parent/PJ-NIRI-rf-omarchy-workstation}"
+RF_DOTFILES_ROOT="${RF_DOTFILES_ROOT:-$haku_parent/rf-dotfiles}"
+KAKU_BOARD_DATA_ROOT="${KAKU_BOARD_DATA_ROOT:-$haku_parent/kaku-board-data}"
+
+assert_path_absent() {
+  local root="$1"
+  local rel="$2"
+  if [[ -e "$root/$rel" || -L "$root/$rel" ]]; then
+    mal "sigue presente $rel"
+  else
+    ok "ausente $rel"
+  fi
+}
+
+assert_grep_absent() {
+  local file="$1"
+  local pattern="$2"
+  local label="$3"
+  local grep_mode="${4:--F}"
+  if [[ ! -e "$file" ]]; then
+    ok "sin '$label' (archivo ausente)"
+    return
+  fi
+  if grep "$grep_mode" -q -- "$pattern" "$file"; then
+    mal "sigue '$label' en ${file##*/}"
+  else
+    ok "sin '$label' en ${file##*/}"
+  fi
+}
+
+# Falla si falta el archivo: no marcar OK por ausencia. No falla por clones
+# de hijos dentro de un /z/pj-omarchy que ya existe (destino $WORKSPACE_DIR/$r_dir).
+assert_onboard_no_meta_clone() {
+  local onboard="$1"
+  if [[ ! -e "$onboard" ]]; then
+    mal "falta onboard-machine.sh; no se aserta el retiro del clone de /z/pj-omarchy"
+    return
+  fi
+  ok "existe onboard-machine.sh"
+  if grep -E -q '(^|[[:space:]])META_REPO_URL=' "$onboard" \
+    || grep -F -q '$META_REPO_URL' "$onboard"; then
+    mal "sigue META_REPO_URL usado para clonar el meta-repo en onboard-machine.sh"
+  else
+    ok "sin META_REPO_URL para clonar el meta-repo en onboard-machine.sh"
+  fi
+  if grep -E -q 'git[[:space:]]+clone\b.*(["'\''])\$WORKSPACE_DIR\1' "$onboard" \
+    || grep -E -q 'git[[:space:]]+clone\b.*/z/pj-omarchy(["'\'']|[[:space:]]|$)' "$onboard"; then
+    mal "sigue git clone del meta-repo a /z/pj-omarchy en onboard-machine.sh"
+  else
+    ok "sin git clone del meta-repo a /z/pj-omarchy en onboard-machine.sh"
+  fi
+}
+
+# Falla si falta el archivo: no marcar OK por ausencia. Falla si vuelve
+# mkdir que crea /z-drive/.sync-state. No falla por mkdir de $LOCAL_DEST,
+# $LOCAL_SNAPSHOTS o ${LOCAL_MOUNT}/idalia.
+assert_sync_no_state_dir_mkdir() {
+  local file="$1"
+  local rel="$2"
+  if [[ ! -e "$file" ]]; then
+    mal "falta $rel; no se aserta el retiro de mkdir de /z-drive/.sync-state"
+    return
+  fi
+  ok "existe $rel"
+  if grep -F -q 'mkdir -p "$STATE_DIR"' "$file"; then
+    mal "sigue mkdir -p \"\$STATE_DIR\" en $rel"
+  else
+    ok "sin mkdir -p \"\$STATE_DIR\" en $rel"
+  fi
+  if grep -F -q 'mkdir -p "$(dirname "$LOG_FILE")"' "$file"; then
+    mal "sigue mkdir -p \"\$(dirname \"\$LOG_FILE\")\" en $rel"
+  else
+    ok "sin mkdir -p \"\$(dirname \"\$LOG_FILE\")\" en $rel"
+  fi
+  if grep -F -q 'mkdir -p "$(dirname "$DELETIONS_LOG")"' "$file"; then
+    mal "sigue mkdir -p \"\$(dirname \"\$DELETIONS_LOG\")\" en $rel"
+  else
+    ok "sin mkdir -p \"\$(dirname \"\$DELETIONS_LOG\")\" en $rel"
+  fi
+}
+
+if [[ ! -d "$WORKSTATION_ROOT" ]]; then
+  mal "falta árbol workstation en $WORKSTATION_ROOT"
+else
+  ok "árbol workstation en $WORKSTATION_ROOT"
+  for rel in \
+    'scripts/android-stack/pj-domina-rf-shared_dir' \
+    'scripts/synchub' \
+    'assets/system/usr/local/bin/synchub' \
+    'assets/system/usr/local/bin/fix_shared_dir_perms.sh' \
+    'assets/system/usr/local/bin/z-perms_watcher.sh' \
+    '02 - Almacenamiento Compartido/02.4 - Suite Declarativa synchub y Automatizacion Udev.md' \
+    '07 - Referencias del Sistema/07.6 - Estandar de Duo Repositorios y Arbol de Decision (git-setup vs shared_dir).md' \
+    'docs/adr/0002-arbol-de-decision-y-estandar-duo-repositorios.md'
+  do
+    assert_path_absent "$WORKSTATION_ROOT" "$rel"
+  done
+
+  assert_grep_absent \
+    "$WORKSTATION_ROOT/scripts/omarchy-onboarding/converge-workstation.sh" \
+    'SHARED_DIRS=(' \
+    'SHARED_DIRS=( en converge-workstation.sh'
+  assert_grep_absent \
+    "$WORKSTATION_ROOT/scripts/omarchy-onboarding/converge-workstation.sh" \
+    'install -d -o root -g wheel -m 2770 "/z"' \
+    'install -d -o root -g wheel -m 2770 "/z" en converge'
+  assert_grep_absent \
+    "$WORKSTATION_ROOT/scripts/omarchy-onboarding/install-clavis.sh" \
+    'for shared_dir in /z /z/wallpaper-collection' \
+    'for shared_dir in /z /z/wallpaper-collection en install-clavis.sh'
+  assert_grep_absent \
+    "$WORKSTATION_ROOT/scripts/omarchy-onboarding/onboard-machine.sh" \
+    'run mkdir -p "$ZROOT"' \
+    'run mkdir -p "$ZROOT" en onboard-machine.sh'
+  assert_onboard_no_meta_clone \
+    "$WORKSTATION_ROOT/scripts/omarchy-onboarding/onboard-machine.sh"
+  assert_grep_absent \
+    "$WORKSTATION_ROOT/scripts/android-stack/install_full_stack.sh" \
+    'sudo bash "$SHARED_DIR_REPO/shared_dir"' \
+    'sudo bash "$SHARED_DIR_REPO/shared_dir" en install_full_stack.sh'
+  assert_grep_absent \
+    "$WORKSTATION_ROOT/scripts/sync-stack/instalar.sh" \
+    'mkdir -p /z-drive/cloud' \
+    'mkdir -p /z-drive/cloud en sync-stack/instalar.sh'
+  assert_grep_absent \
+    "$WORKSTATION_ROOT/scripts/sync-stack/sync-tries" \
+    'mkdir -p "$SOURCE" "$VAULT_SOURCE"' \
+    'mkdir -p "$SOURCE" "$VAULT_SOURCE" en scripts/sync-tries'
+  assert_grep_absent \
+    "$WORKSTATION_ROOT/assets/system/usr/local/bin/sync-tries" \
+    'mkdir -p "$SOURCE" "$VAULT_SOURCE"' \
+    'mkdir -p "$SOURCE" "$VAULT_SOURCE" en assets/sync-tries'
+  for sync_rel in \
+    'scripts/sync-stack/sync-tries' \
+    'scripts/sync-stack/sync-vaughan' \
+    'assets/system/usr/local/bin/sync-tries' \
+    'assets/system/usr/local/bin/sync-vaughan'
+  do
+    assert_sync_no_state_dir_mkdir \
+      "$WORKSTATION_ROOT/$sync_rel" \
+      "$sync_rel"
+  done
+  for zt_file in \
+    "$WORKSTATION_ROOT/scripts/omarchy-onboarding/converge-workstation.sh" \
+    "$WORKSTATION_ROOT/scripts/omarchy-onboarding/install-clavis.sh" \
+    "$WORKSTATION_ROOT/scripts/omarchy-onboarding/install-alexsh.sh" \
+    "$WORKSTATION_ROOT/scripts/omarchy-onboarding/onboard-machine.sh" \
+    "$WORKSTATION_ROOT/scripts/forkhub/forkhub"
+  do
+    assert_grep_absent "$zt_file" 'mkdir -p /zt' "mkdir -p /zt en ${zt_file##*/}"
+  done
+fi
+
+if [[ ! -d "$RF_DOTFILES_ROOT" ]]; then
+  mal "falta árbol rf-dotfiles en $RF_DOTFILES_ROOT"
+else
+  ok "árbol rf-dotfiles en $RF_DOTFILES_ROOT"
+  assert_grep_absent \
+    "$RF_DOTFILES_ROOT/run_onchange_before_01-install-packages.sh.tmpl" \
+    'git clone .*wallpaper-collection' \
+    'git clone .*wallpaper-collection en run_onchange_before_01-install-packages.sh.tmpl' \
+    -E
+  assert_grep_absent \
+    "$RF_DOTFILES_ROOT/run_onchange_before_01-install-packages.sh.tmpl" \
+    'mkdir -p /z/wallpaper-collection' \
+    'mkdir -p /z/wallpaper-collection en run_onchange_before_01-install-packages.sh.tmpl'
+  assert_grep_absent \
+    "$RF_DOTFILES_ROOT/run_onchange_after_install-pixel-art.sh" \
+    '^mkdir -p "\$ART_DIR"$' \
+    '^mkdir -p "$ART_DIR"$ en run_onchange_after_install-pixel-art.sh' \
+    -E
+  assert_grep_absent \
+    "$RF_DOTFILES_ROOT/dot_local/bin/executable_clavis-screenshot-annotate.sh" \
+    '^mkdir -p /zt$' \
+    '^mkdir -p /zt$ en executable_clavis-screenshot-annotate.sh' \
+    -E
+  assert_grep_absent \
+    "$RF_DOTFILES_ROOT/dot_local/bin/executable_rf-kaku-board-sync" \
+    'git clone --quiet "$REPO_URL" "$CLONE_DIR"' \
+    'git clone --quiet "$REPO_URL" "$CLONE_DIR" en executable_rf-kaku-board-sync'
+  assert_grep_absent \
+    "$RF_DOTFILES_ROOT/dot_local/bin/executable_rf-kaku-board-sync" \
+    'mkdir -p "$(dirname "$CLONE_DIR")"' \
+    'mkdir -p "$(dirname "$CLONE_DIR")" en executable_rf-kaku-board-sync'
+fi
+
+if [[ ! -d "$KAKU_BOARD_DATA_ROOT" ]]; then
+  mal "falta árbol kaku-board-data en $KAKU_BOARD_DATA_ROOT"
+else
+  ok "árbol kaku-board-data en $KAKU_BOARD_DATA_ROOT"
+  assert_grep_absent \
+    "$KAKU_BOARD_DATA_ROOT/Makefile" \
+    'mkdir -p "$$(dirname "$(STORE)")"' \
+    'mkdir -p "$$(dirname "$(STORE)")" en Makefile'
+fi
+
 printf 'test-chezmoi-slice: %d fallas\n' "$fallas"
 [[ "$fallas" -eq 0 ]]
