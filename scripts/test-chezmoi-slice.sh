@@ -711,7 +711,7 @@ assert_grep_absent() {
   local label="$3"
   local grep_mode="${4:--F}"
   if [[ ! -e "$file" ]]; then
-    ok "sin '$label' (archivo ausente)"
+    mal "falta archivo para asertar '$label': $file"
     return
   fi
   if grep "$grep_mode" -q -- "$pattern" "$file"; then
@@ -731,6 +731,7 @@ else
     'assets/system/usr/local/bin/synchub' \
     'assets/system/usr/local/bin/fix_shared_dir_perms.sh' \
     'assets/system/usr/local/bin/z-perms_watcher.sh' \
+    'assets/system/etc/systemd/system/rclone-gdrive-mount.service' \
     '02 - Almacenamiento Compartido/02.4 - Suite Declarativa synchub y Automatizacion Udev.md' \
     '07 - Referencias del Sistema/07.6 - Estandar de Duo Repositorios y Arbol de Decision (git-setup vs shared_dir).md' \
     'docs/adr/0002-arbol-de-decision-y-estandar-duo-repositorios.md'
@@ -754,6 +755,10 @@ else
     "$WORKSTATION_ROOT/scripts/omarchy-onboarding/onboard-machine.sh" \
     'run mkdir -p "$ZROOT"' \
     'run mkdir -p "$ZROOT" en onboard-machine.sh'
+  assert_grep_absent \
+    "$WORKSTATION_ROOT/scripts/omarchy-onboarding/onboard-machine.sh" \
+    'git clone "$META_REPO_URL" "$WORKSPACE_DIR"' \
+    'git clone "$META_REPO_URL" "$WORKSPACE_DIR" en onboard-machine.sh'
   assert_grep_absent \
     "$WORKSTATION_ROOT/scripts/android-stack/install_full_stack.sh" \
     'sudo bash "$SHARED_DIR_REPO/shared_dir"' \
