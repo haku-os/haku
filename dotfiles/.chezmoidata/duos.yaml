@@ -7,6 +7,6 @@ duos:
     repo: "https://github.com/haku-os/aur-shared_dir-arch.git"
     branch: "master"
   - name: synchub
-    min_version: "0.1.0-3"
+    min_version: "0.2.0-1"
     repo: "https://github.com/haku-os/aur-synchub-arch.git"
     branch: "main"

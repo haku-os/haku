@@ -1,0 +1,14 @@
+# Unidades del motor declarativo synchub v0.2.0 (Slice 2).
+# Separado de storage.yaml para no mezclar dueños ni reabrir el Slice 1.
+synchub:
+  config_file: /etc/rclone/rclone.conf
+  remote_section: gdrive
+  timers:
+    - boveda
+    - idalia
+    - tries
+    - uploads-gracie
+    - vaughan
+  watchers:
+    - tries
+  btrfs_attach_unit: synchub-btrfs-attach.service

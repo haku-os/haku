@@ -309,6 +309,7 @@ run_chezmoi() {
     PATH="$sandbox_bin:$PATH" \
     HOME="$sandbox_home" \
     HAKU_SYSTEM_ROOT="$sandbox_root" \
+    HAKU_VERBOSE=1 \
     BUILD_USER="$EXPECTED_OPT_SRC_OWNER" \
     chezmoi apply \
       --source "$REPO_ROOT" \
@@ -339,11 +340,14 @@ fi
 installed_synchub="$("$sandbox_bin/pacman" -Q synchub 2>/dev/null || true)"
 installed_synchub_ver="$(awk '{print $2}' <<<"$installed_synchub")"
 if [[ -n "$installed_synchub_ver" ]] \
-  && [[ "$(vercmp "$installed_synchub_ver" "0.1.0-3")" -ge 0 ]] \
-  && [[ -x "$sandbox_root/usr/bin/synchub" && -f "$sandbox_root/usr/lib/systemd/system/rclone-gdrive-mount.service" ]]; then
-  ok "dúo synchub instalado en >= 0.1.0-3 ($installed_synchub)"
+  && [[ "$(vercmp "$installed_synchub_ver" "0.2.0-1")" -ge 0 ]] \
+  && [[ -x "$sandbox_root/usr/bin/synchub" \
+    && -f "$sandbox_root/etc/synchub/targets.d/vaughan.conf" \
+    && -f "$sandbox_root/usr/lib/systemd/system/synchub-watch@.service" \
+    && -f "$sandbox_root/usr/lib/systemd/system/rclone-gdrive-mount.service" ]]; then
+  ok "dúo synchub instalado en >= 0.2.0-1 ($installed_synchub)"
 else
-  mal "dúo synchub no quedó en >= 0.1.0-3 (actual: ${installed_synchub:-ausente})"
+  mal "dúo synchub no quedó en >= 0.2.0-1 (actual: ${installed_synchub:-ausente})"
 fi
 
 # 2b. Confirmar estructura declarativa de chezmoi y que no toca /etc/skel desde scripts.
@@ -451,6 +455,52 @@ else
   mal "sin remoto [gdrive], 30-enable-rclone-mount.sh no habilitó limpiamente sin --now"
 fi
 sudo mv "$tmp_dir/rclone.conf.bak" "$sandbox_root/etc/rclone/rclone.conf"
+
+# 6a-bis. Confirmar que synchub.yaml habilita sus 7 unidades con --now si hay [gdrive]
+# y sin --now cuando falta [gdrive] (máquina limpia).
+expected_synchub_args='enable --now synchub-btrfs-attach.service synchub@boveda.timer synchub@idalia.timer synchub@tries.timer synchub@uploads-gracie.timer synchub@vaughan.timer synchub-watch@tries.service'
+if [[ -f "$sandbox_log/systemctl.log" ]] \
+  && grep -Fq "args=${expected_synchub_args} " "$sandbox_log/systemctl.log"; then
+  ok "synchub.yaml habilitó y arrancó las 7 unidades cuando existe [gdrive]"
+else
+  mal "synchub.yaml no habilitó y arrancó las 7 unidades esperadas"
+fi
+
+sudo cp "$sandbox_root/etc/rclone/rclone.conf" "$tmp_dir/rclone.conf.bak"
+sudo truncate -s 0 "$sandbox_root/etc/rclone/rclone.conf"
+rendered_synchub_script="$tmp_dir/35-enable-synchub.sh"
+chezmoi --source "$REPO_ROOT" execute-template \
+  < "$REPO_ROOT/dotfiles/.chezmoiscripts/10-storage/run_onchange_after_35-enable-synchub.sh.tmpl" \
+  > "$rendered_synchub_script"
+if env PATH="$sandbox_bin:$PATH" HOME="$sandbox_home" HAKU_SYSTEM_ROOT="$sandbox_root" \
+  bash "$rendered_synchub_script" >/dev/null \
+  && grep -Fq "args=${expected_synchub_args/enable --now /enable } " "$sandbox_log/systemctl.log"; then
+  ok "sin remoto [gdrive], synchub.yaml habilita las 7 unidades sin --now y no falla"
+else
+  mal "sin remoto [gdrive], 35-enable-synchub.sh no habilitó limpiamente sin --now"
+fi
+sudo mv "$tmp_dir/rclone.conf.bak" "$sandbox_root/etc/rclone/rclone.conf"
+
+# 6a-ter. Confirmar synchub status --json lista los 5 objetivos y all --dry-run no falla.
+if [[ -x "$sandbox_bin/synchub" ]]; then
+  synchub_json="$(SYNCHUB_CONF_DIR="$sandbox_root/etc/synchub/targets.d" \
+    SYNCHUB_STATE_DIR="$sandbox_root/z-drive/.sync-state" \
+    SYNCHUB_DRIVE_ROOT="$sandbox_root/z-drive" \
+    "$sandbox_bin/synchub" status --json)"
+  if python3 -c 'import json,sys; d=json.loads(sys.argv[1]); names={t["name"] for t in d["targets"]}; assert {"boveda","idalia","tries","uploads-gracie","vaughan"}.issubset(names)' "$synchub_json"; then
+    ok "synchub status --json devuelve los 5 objetivos incluyendo vaughan"
+  else
+    mal "synchub status --json no devolvió los 5 objetivos esperados"
+  fi
+  if SYNCHUB_CONF_DIR="$sandbox_root/etc/synchub/targets.d" \
+    SYNCHUB_STATE_DIR="$sandbox_root/z-drive/.sync-state" \
+    SYNCHUB_DRIVE_ROOT="$sandbox_root/z-drive" \
+    "$sandbox_bin/synchub" all --dry-run >/dev/null 2>&1; then
+    ok "synchub all --dry-run ejecuta limpio en sandbox"
+  else
+    mal "synchub all --dry-run falló en sandbox"
+  fi
+fi
 
 # 6b. Confirmar que los watchers, timers y unidades del dúo quedan habilitados y
 # arrancados después de crear y reparar las carpetas.
@@ -850,7 +900,26 @@ else
     'assets/system/etc/skel/Android/Sdk' \
     'assets/system/etc/skel/.config/rclone/rclone.conf' \
     'assets/system/etc/skel/.config/fish/conf.d/android.fish' \
+    '02 - Almacenamiento Compartido/02.3 - Espacio Colaborativo z-drive y Sincronizacion Cloud.md' \
     '02 - Almacenamiento Compartido/02.4 - Suite Declarativa synchub y Automatizacion Udev.md' \
+    'make/sync.mk' \
+    'scripts/sync-stack/sync-all' \
+    'scripts/sync-stack/sync-tries' \
+    'scripts/sync-stack/sync-tries-watcher' \
+    'scripts/sync-stack/sync-vaughan' \
+    'scripts/sync-stack/sync-idalia' \
+    'scripts/sync-stack/sync-uploads-gracie' \
+    'scripts/sync-stack/sync-status' \
+    'scripts/sync-stack/instalar.sh' \
+    'scripts/sync-stack/exclusiones.txt' \
+    'scripts/sync-stack/upload-moved-gdrive' \
+    'scripts/sync-stack/upload-moved-shutdown-supervisor' \
+    'scripts/sync-stack/watch-moved' \
+    'assets/system/usr/local/bin/sync-all' \
+    'assets/system/usr/local/bin/sync-vaughan' \
+    'assets/system/usr/local/bin/upload-moved-gdrive' \
+    'assets/system/etc/systemd/system/sync-tries.timer' \
+    'assets/system/etc/systemd/system/sync-vaughan.timer' \
     '07 - Referencias del Sistema/07.6 - Estandar de Duo Repositorios y Arbol de Decision (git-setup vs shared_dir).md' \
     'docs/adr/0002-arbol-de-decision-y-estandar-duo-repositorios.md'
   do
@@ -891,16 +960,6 @@ else
     "$WORKSTATION_ROOT/assets/system/usr/local/bin/sync-tries" \
     'mkdir -p "$SOURCE" "$VAULT_SOURCE"' \
     'mkdir -p "$SOURCE" "$VAULT_SOURCE" en assets/sync-tries'
-  for sync_rel in \
-    'scripts/sync-stack/sync-tries' \
-    'scripts/sync-stack/sync-vaughan' \
-    'assets/system/usr/local/bin/sync-tries' \
-    'assets/system/usr/local/bin/sync-vaughan'
-  do
-    assert_sync_no_state_dir_mkdir \
-      "$WORKSTATION_ROOT/$sync_rel" \
-      "$sync_rel"
-  done
   for zt_file in \
     "$WORKSTATION_ROOT/scripts/omarchy-onboarding/converge-workstation.sh" \
     "$WORKSTATION_ROOT/scripts/omarchy-onboarding/install-clavis.sh" \

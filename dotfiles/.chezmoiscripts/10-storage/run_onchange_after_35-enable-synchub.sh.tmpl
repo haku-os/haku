@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# Habilita y arranca los timers, watcher reactivo y unidad udev de synchub v0.2.0.
+# Si /etc/rclone/rclone.conf aún no define [gdrive] (máquina limpia), habilita
+# las unidades sin arrancarlas para no fallar chezmoi apply ni entrar en bucle.
+# synchub-sha256: {{ include ".chezmoidata/synchub.yaml" | sha256sum }}
+{{ template "haku-lib.sh" . }}
+
+path_prefix="$(haku_path_prefix)"
+
+config_rel={{ .synchub.config_file | quote }}
+remote_section={{ .synchub.remote_section | quote }}
+btrfs_unit={{ .synchub.btrfs_attach_unit | quote }}
+
+timer_targets=(
+{{- range .synchub.timers }}
+  {{ . | quote }}
+{{- end }}
+)
+
+watcher_targets=(
+{{- range .synchub.watchers }}
+  {{ . | quote }}
+{{- end }}
+)
+
+units=("$btrfs_unit")
+for t in "${timer_targets[@]}"; do
+  units+=("synchub@${t}.timer")
+done
+for t in "${watcher_targets[@]}"; do
+  units+=("synchub-watch@${t}.service")
+done
+
+haku_sudo_prime
+
+rclone_conf="${path_prefix}${config_rel}"
+has_remote=false
+if sudo test -r "$rclone_conf" && sudo grep -Eq "^[[:space:]]*\[${remote_section}\][[:space:]]*$" "$rclone_conf"; then
+  has_remote=true
+fi
+
+enable_synchub_units() {
+  if [[ "$has_remote" == true ]]; then
+    sudo systemctl enable --now "${units[@]}"
+  else
+    sudo systemctl enable "${units[@]}"
+  fi
+}
+
+if [[ "$has_remote" == true ]]; then
+  haku_run synchub "${#units[@]} unidades habilitadas y activas" enable_synchub_units
+else
+  haku_run synchub "${#units[@]} unidades habilitadas" enable_synchub_units
+  haku_warn synchub "${rclone_conf} sin [${remote_section}]; unidades sin arrancar hasta configurar el remoto"
+fi
