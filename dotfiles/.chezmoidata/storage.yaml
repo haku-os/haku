@@ -1,0 +1,21 @@
+# Contrato declarativo del slice de carpetas compartidas y montaje rclone.
+storage:
+  monitored_dirs:
+    - /z
+    - /z-drive
+    - /z-home-repos
+    - /zt
+    - /z/android-projects
+    - /opt/android-sdk
+  watcher_units:
+    - z-perms
+    - z-drive-perms
+    - z-home-repos-perms
+    - zt-perms
+    - android-projects-perms
+    - android-sdk-perms
+  rclone_mount:
+    cloud_dir: /z-drive/cloud
+    config_file: /etc/rclone/rclone.conf
+    remote_section: gdrive
+    unit: rclone-gdrive-mount.service

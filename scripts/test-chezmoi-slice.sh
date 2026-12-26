@@ -6,6 +6,8 @@ set -Eeuo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 EXPECTED_OPT_SRC_OWNER="${BUILD_USER:-$(id -un)}"
+SANDBOX_UID="$(id -u)"
+SANDBOX_GID="$(id -g)"
 
 for cmd in chezmoi makepkg bsdtar setfacl getfacl sudo mount umount mountpoint git; do
   if ! command -v "$cmd" >/dev/null 2>&1; then
@@ -249,7 +251,7 @@ if [[ \${1:-} == group && \${2:-} == wheel ]]; then
   exit 0
 fi
 if [[ \${1:-} == passwd && \${2:-} == tester ]]; then
-  printf 'tester:x:1000:1000:Tester:%s:/bin/bash\\n' "$sandbox_home"
+  printf 'tester:x:%s:%s:Tester:%s:/bin/bash\\n' "$SANDBOX_UID" "$SANDBOX_GID" "$sandbox_home"
   exit 0
 fi
 exec /usr/bin/getent "\$@"
@@ -404,7 +406,7 @@ else
   mal "chezmoi apply falló"
 fi
 
-# 2. Confirmar instalación de los dos dúos (shared_dir >= v0.3.4 y synchub >= 0.1.0-2).
+# 2. Confirmar instalación de los dos dúos (shared_dir >= v0.3.4 y synchub >= 0.1.0-3).
 installed_shared_dir="$("$sandbox_bin/pacman" -Q shared_dir 2>/dev/null || true)"
 installed_shared_dir_ver="$(awk '{print $2}' <<<"$installed_shared_dir")"
 if [[ -n "$installed_shared_dir_ver" ]] \
@@ -418,11 +420,22 @@ fi
 installed_synchub="$("$sandbox_bin/pacman" -Q synchub 2>/dev/null || true)"
 installed_synchub_ver="$(awk '{print $2}' <<<"$installed_synchub")"
 if [[ -n "$installed_synchub_ver" ]] \
-  && [[ "$(vercmp "$installed_synchub_ver" "0.1.0-2")" -ge 0 ]] \
+  && [[ "$(vercmp "$installed_synchub_ver" "0.1.0-3")" -ge 0 ]] \
   && [[ -x "$sandbox_root/usr/bin/synchub" && -f "$sandbox_root/usr/lib/systemd/system/rclone-gdrive-mount.service" ]]; then
-  ok "dúo synchub instalado en >= 0.1.0-2 ($installed_synchub)"
+  ok "dúo synchub instalado en >= 0.1.0-3 ($installed_synchub)"
 else
-  mal "dúo synchub no quedó en >= 0.1.0-2 (actual: ${installed_synchub:-ausente})"
+  mal "dúo synchub no quedó en >= 0.1.0-3 (actual: ${installed_synchub:-ausente})"
+fi
+
+# 2b. Confirmar estructura declarativa de chezmoi y que no toca /etc/skel desde scripts.
+if [[ -f "$REPO_ROOT/dotfiles/.chezmoidata/duos.yaml" \
+  && -f "$REPO_ROOT/dotfiles/.chezmoidata/storage.yaml" \
+  && -f "$REPO_ROOT/dotfiles/.chezmoitemplates/haku-lib.sh" ]] \
+  && ! compgen -G "$REPO_ROOT/dotfiles/run_after_*.sh" >/dev/null \
+  && ! grep -rnq '/etc/skel' "$REPO_ROOT/dotfiles/.chezmoiscripts" 2>/dev/null; then
+  ok "estructura declarativa .chezmoidata/.chezmoitemplates/.chezmoiscripts sin escritura en /etc/skel"
+else
+  mal "estructura declarativa incompleta o todavía hay scripts heredados/escritura en /etc/skel"
 fi
 
 # 3. Confirmar todas las carpetas del slice con el contrato (y /opt/src con su dueño).
@@ -503,16 +516,20 @@ else
   mal "rclone-gdrive-mount.service no arrancó después de existir /z-drive/cloud"
 fi
 
-# 6a. Confirmar que sin remoto [gdrive] en rclone.conf, 30_enable-rclone-mount.sh
+# 6a. Confirmar que sin remoto [gdrive] en rclone.conf, el script de montaje
 # habilita el servicio sin --now y termina en 0 (máquina limpia).
 sudo cp "$sandbox_root/etc/rclone/rclone.conf" "$tmp_dir/rclone.conf.bak"
 sudo truncate -s 0 "$sandbox_root/etc/rclone/rclone.conf"
+rendered_rclone_script="$tmp_dir/30-enable-rclone-mount.sh"
+chezmoi --source "$REPO_ROOT" execute-template \
+  < "$REPO_ROOT/dotfiles/.chezmoiscripts/10-storage/run_onchange_after_30-enable-rclone-mount.sh.tmpl" \
+  > "$rendered_rclone_script"
 if env PATH="$sandbox_bin:$PATH" HOME="$sandbox_home" HAKU_SYSTEM_ROOT="$sandbox_root" \
-  bash "$REPO_ROOT/dotfiles/run_after_30_enable-rclone-mount.sh" >/dev/null \
+  bash "$rendered_rclone_script" >/dev/null \
   && grep -q 'args=enable rclone-gdrive-mount.service cloud_existed=yes cloud_mode=2770' "$sandbox_log/systemctl.log"; then
   ok "sin remoto [gdrive], rclone-gdrive-mount.service se habilita sin --now y no falla"
 else
-  mal "sin remoto [gdrive], 30_enable-rclone-mount.sh no habilitó limpiamente sin --now"
+  mal "sin remoto [gdrive], 30-enable-rclone-mount.sh no habilitó limpiamente sin --now"
 fi
 sudo mv "$tmp_dir/rclone.conf.bak" "$sandbox_root/etc/rclone/rclone.conf"
 
@@ -577,7 +594,16 @@ else
   mal "synchub no disponible para probar synchub add"
 fi
 
-# 8. Confirmar que chezmoi no toca puntos de montaje en /z-drive/cloud.
+# 7b. Confirmar que una segunda corrida sin cambios en .chezmoidata es no-op (run_onchange_).
+systemctl_before_noop="$(wc -l < "$sandbox_log/systemctl.log")"
+if run_chezmoi >/dev/null \
+  && [[ "$(wc -l < "$sandbox_log/systemctl.log")" -eq "$systemctl_before_noop" ]]; then
+  ok "segunda corrida de chezmoi apply sin cambios es no-op (run_onchange_)"
+else
+  mal "segunda corrida de chezmoi apply re-ejecutó scripts innecesariamente"
+fi
+
+# 8. Confirmar que al re-converger chezmoi no toca puntos de montaje en /z-drive/cloud.
 if [[ -d "$sandbox_root/z-drive/cloud" ]]; then
   sudo chmod 0755 "$mount_backing"
   printf 'mounted\n' | sudo tee "$mount_backing/keep.txt" >/dev/null
@@ -585,14 +611,19 @@ if [[ -d "$sandbox_root/z-drive/cloud" ]]; then
   sudo mount --bind "$mount_backing" "$sandbox_root/z-drive/cloud"
   mount_active=true
 
-  run_chezmoi >/dev/null || mal "segunda corrida de chezmoi apply con montaje falló"
+  chezmoi state delete-bucket \
+    --persistent-state "$tmp_dir/chezmoi-state.boltdb" \
+    --bucket=entryState >/dev/null
+  systemctl_before_reconverge="$(wc -l < "$sandbox_log/systemctl.log")"
+  run_chezmoi >/dev/null || mal "re-convergencia de chezmoi apply con montaje falló"
 
   mount_mode="$(stat -c '%a' "$sandbox_root/z-drive/cloud")"
   keep_mode="$(stat -c '%a' "$sandbox_root/z-drive/cloud/keep.txt")"
-  if [[ "$mount_mode" == "755" && "$keep_mode" == "600" ]]; then
-    ok "punto de montaje /z-drive/cloud no fue modificado"
+  if [[ "$mount_mode" == "755" && "$keep_mode" == "600" ]] \
+    && [[ "$(wc -l < "$sandbox_log/systemctl.log")" -gt "$systemctl_before_reconverge" ]]; then
+    ok "re-convergencia con montaje /z-drive/cloud preservó el punto de montaje intacto"
   else
-    mal "punto de montaje /z-drive/cloud fue modificado (dir=$mount_mode file=$keep_mode)"
+    mal "punto de montaje /z-drive/cloud fue modificado o no re-convergió (dir=$mount_mode file=$keep_mode)"
   fi
 
   sudo umount "$sandbox_root/z-drive/cloud"
@@ -706,18 +737,18 @@ for trash_root in /z /z-drive /zt /z-home-repos /opt/android-sdk /z/android-proj
   fi
 done
 
-if sudo test -d "$sandbox_root/.Trash-1000/files" \
-  && sudo test -d "$sandbox_root/.Trash-1000/info" \
-  && [[ "$(sudo stat -c '%a' "$sandbox_root/.Trash-1000")" == "700" ]] \
-  && [[ "$(sudo stat -c '%u:%g' "$sandbox_root/.Trash-1000")" == "1000:1000" ]]; then
-  ok "papelera XDG freedesktop por usuario .Trash-1000/{files,info} (0700 1000:1000)"
+if sudo test -d "$sandbox_root/.Trash-${SANDBOX_UID}/files" \
+  && sudo test -d "$sandbox_root/.Trash-${SANDBOX_UID}/info" \
+  && [[ "$(sudo stat -c '%a' "$sandbox_root/.Trash-${SANDBOX_UID}")" == "700" ]] \
+  && [[ "$(sudo stat -c '%u:%g' "$sandbox_root/.Trash-${SANDBOX_UID}")" == "${SANDBOX_UID}:${SANDBOX_GID}" ]]; then
+  ok "papelera XDG freedesktop por usuario .Trash-${SANDBOX_UID}/{files,info} (0700 ${SANDBOX_UID}:${SANDBOX_GID})"
 else
-  mal "falta papelera XDG freedesktop por usuario .Trash-1000 en el punto de montaje"
+  mal "falta papelera XDG freedesktop por usuario .Trash-${SANDBOX_UID} en el punto de montaje"
 fi
 
 for owned_rel in Work Android .config/noctalia Pictures/Wallpapers .local/share/clavis/wallpapers; do
-  if [[ -d "$sandbox_home/$owned_rel" && "$(stat -c '%u:%g' "$sandbox_home/$owned_rel")" == "1000:1000" ]]; then
-    ok "propiedad de ~/$owned_rel devuelta al usuario (1000:1000)"
+  if [[ -d "$sandbox_home/$owned_rel" && "$(stat -c '%u:%g' "$sandbox_home/$owned_rel")" == "${SANDBOX_UID}:${SANDBOX_GID}" ]]; then
+    ok "propiedad de ~/$owned_rel devuelta al usuario (${SANDBOX_UID}:${SANDBOX_GID})"
   else
     mal "~/$owned_rel quedó con propiedad incorrecta ($(stat -c '%u:%g' "$sandbox_home/$owned_rel" 2>/dev/null || echo ausente))"
   fi

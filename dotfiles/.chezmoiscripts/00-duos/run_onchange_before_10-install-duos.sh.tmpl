@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Instala o actualiza los dúos Arch declarados en .chezmoidata/duos.yaml.
+# duos-sha256: {{ include ".chezmoidata/duos.yaml" | sha256sum }}
+{{ template "haku-lib.sh" . }}
+
+installed_version() {
+  local pkg="$1"
+  pacman -Q "$pkg" 2>/dev/null | awk '{print $2}' || true
+}
+
+needs_install() {
+  local current="$1"
+  local min_ver="${2:-}"
+  if [[ -z "$current" ]]; then
+    return 0
+  fi
+  if [[ -n "$min_ver" ]] && [[ "$(vercmp "$current" "$min_ver")" -lt 0 ]]; then
+    return 0
+  fi
+  return 1
+}
+
+install_from_arch_repo() {
+  local repo_url="$1"
+  local branch="$2"
+  (
+    local build_dir
+    build_dir="$(mktemp -d)"
+    trap 'rm -rf "$build_dir"' EXIT
+    git clone --depth 1 --branch "$branch" "$repo_url" "$build_dir/pkg"
+    cd "$build_dir/pkg"
+    makepkg -si --noconfirm
+  )
+}
+
+ensure_duo() {
+  local pkg="$1"
+  local min_ver="$2"
+  local repo_url="$3"
+  local branch="$4"
+  local current
+
+  current="$(installed_version "$pkg")"
+  if ! needs_install "$current" "$min_ver"; then
+    haku_skip duos "${pkg} ${current} (al día)"
+    return 0
+  fi
+
+  haku_sudo_prime
+
+  haku_run duos "${pkg} >= ${min_ver} (${branch})" \
+    install_from_arch_repo "$repo_url" "$branch"
+}
+
+{{- range .duos }}
+ensure_duo {{ .name | quote }} {{ .min_version | quote }} {{ .repo | quote }} {{ .branch | quote }}
+{{- end }}

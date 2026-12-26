@@ -1,0 +1,12 @@
+# Catálogo declarativo de paquetes Arch gestionados por dúos haku-os.
+# Cada entrada se instala/actualiza desde su repo -arch cuando falta o su versión
+# instalada es menor a min_version.
+duos:
+  - name: shared_dir
+    min_version: "0.3.4"
+    repo: "https://github.com/haku-os/aur-shared_dir-arch.git"
+    branch: "master"
+  - name: synchub
+    min_version: "0.1.0-3"
+    repo: "https://github.com/haku-os/aur-synchub-arch.git"
+    branch: "main"
