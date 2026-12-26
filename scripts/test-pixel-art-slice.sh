@@ -4,6 +4,10 @@ set -Eeuo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SCRIPT="$REPO_ROOT/dotfiles/.chezmoiscripts/02-wallpapers/run_after_23-install-pixel-art.sh.tmpl"
+PIXFETCH="$REPO_ROOT/dotfiles/dot_local/bin/executable_pixfetch"
+KITTY_GRID="$REPO_ROOT/dotfiles/dot_local/bin/executable_kitty-grid"
+ALEXSH_CONFIG="$REPO_ROOT/dotfiles/dot_config/fastfetch/alexsh.jsonc"
+PIXFETCH_ENV="$REPO_ROOT/dotfiles/dot_config/environment.d/10-pixfetch.conf"
 
 PASS=0
 FAIL=0
@@ -215,6 +219,45 @@ if grep -Fq 'run_onchange_' "$SCRIPT"; then
 fi
 if [[ "$hygiene_ok" -eq 1 ]]; then
   pass "caso 10: higiene estática correcta"
+fi
+
+# Caso 11: executable_pixfetch ejecutable y sintaxis Python válida
+if [[ -x "$PIXFETCH" ]] && python3 -c 'import py_compile, sys; py_compile.compile(sys.argv[1], cfile=sys.argv[2], doraise=True)' "$PIXFETCH" "$tmp/pixfetch.pyc"; then
+  pass "caso 11: executable_pixfetch es ejecutable y py_compile pasa"
+else
+  fail "caso 11: executable_pixfetch no es ejecutable o falla py_compile"
+fi
+
+# Caso 12: executable_pixfetch --pick en sandbox devuelve ruta válida de imagen
+mkdir -p "$tmp/art-pick" "$tmp/cache"
+printf '\x89PNG\r\n\x1a\nfake' >"$tmp/art-pick/sample.png"
+picked="$(PIXFETCH_DIR="$tmp/art-pick" XDG_CACHE_HOME="$tmp/cache" "$PIXFETCH" --pick)"
+if [[ "$picked" == "$tmp/art-pick/sample.png" && -f "$picked" ]]; then
+  pass "caso 12: executable_pixfetch --pick devuelve ruta válida en sandbox"
+else
+  fail "caso 12: executable_pixfetch --pick inesperado (picked='$picked')"
+fi
+
+# Caso 13: executable_kitty-grid ejecutable, bash -n y dry-run
+grid_out=""
+if [[ -x "$KITTY_GRID" ]] && bash -n "$KITTY_GRID" && grid_out="$(GRID_DRY_RUN=1 GRID_COLS=2 GRID_ROWS=1 "$KITTY_GRID")" && [[ "$grid_out" == *"[dry-run] kitty"* ]]; then
+  pass "caso 13: executable_kitty-grid es ejecutable, bash -n pasa y dry-run imprime [dry-run] kitty"
+else
+  fail "caso 13: executable_kitty-grid falló validación (out='$grid_out')"
+fi
+
+# Caso 14: alexsh.jsonc es JSON válido
+if [[ -f "$ALEXSH_CONFIG" ]] && python3 -m json.tool "$ALEXSH_CONFIG" >/dev/null; then
+  pass "caso 14: alexsh.jsonc es JSON válido"
+else
+  fail "caso 14: alexsh.jsonc ausente o JSON inválido"
+fi
+
+# Caso 15: 10-pixfetch.conf declara PIXFETCH_DIR=/z/pixel-art
+if [[ -f "$PIXFETCH_ENV" ]] && grep -Fxq 'PIXFETCH_DIR=/z/pixel-art' "$PIXFETCH_ENV"; then
+  pass "caso 15: 10-pixfetch.conf declara PIXFETCH_DIR=/z/pixel-art"
+else
+  fail "caso 15: 10-pixfetch.conf ausente o no declara PIXFETCH_DIR=/z/pixel-art"
 fi
 
 printf 'test-pixel-art-slice: %d ok, %d fallas\n' "$PASS" "$FAIL"
