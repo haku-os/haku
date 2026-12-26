@@ -90,3 +90,12 @@ Instalar el paquete no habilita esas unidades. Chezmoi las habilita después, y 
 6. Habilita los 5 timers `synchub@*.timer`, `synchub-watch@tries.service` y `synchub-btrfs-attach.service` desde `dotfiles/.chezmoidata/synchub.yaml` (los arranca solo si `/etc/rclone/rclone.conf` define `[gdrive]`).
 
 El resultado carpeta por carpeta está en [[Carpetas compartidas y synchub]].
+
+### 3. Configuración base de VS Code: `vscode-config` (Arquetipo A)
+
+| Pieza | Repositorio | Para qué sirve |
+| --- | --- | --- |
+| Producto | [haku-os/aur-vscode-config](https://github.com/haku-os/aur-vscode-config) | Plantillas saneadas (`settings.json`, `keybindings.json`, `extensions.txt`), scripts auxiliares y CLI `seed-vscode-config` con log por usuario en `$XDG_STATE_HOME/vscode-config/`. |
+| Paquete | [haku-os/aur-vscode-config-arch](https://github.com/haku-os/aur-vscode-config-arch), rama `main` | Construye el paquete `vscode-config` (`0.1.0-1`, sin unidades `systemd`). |
+
+Instala `/usr/bin/seed-vscode-config` y `/usr/share/vscode-config/`. Se declara en `dotfiles/.chezmoidata/duos.yaml` y se invoca desde `dotfiles/.chezmoiscripts/30-editors/run_after_seed-vscode-config.sh.tmpl`. Detalle en [[Repositorios y sembrado de VS Code]].
