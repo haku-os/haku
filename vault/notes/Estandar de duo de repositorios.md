@@ -1,76 +1,90 @@
 ---
 date: 2026-12-26
 tags: [haku, arquitectura, duo-repo, empaquetado, pacman]
-summary: Estándar canónico de dúo de repositorios (producto + -arch) y árbol de decisión entre Arquetipo A (CLI/activos) y Arquetipo B (infraestructura/systemd).
+summary: Qué es un dúo de repositorios, qué hace cada repo -arch, y qué herramientas de este slice quedaron migradas y qué dejan en la PC.
 ---
 
-Este runbook fija el estándar para extraer herramientas, utilidades de terminal, lanzadores y servicios del sistema hacia paquetes Pacman usando un **dúo de repositorios** (decisión formal en `docs/adr/0002-arbol-de-decision-y-estandar-duo-repositorios.md`).
+Este runbook fija el estándar para sacar herramientas del sistema hacia paquetes Pacman, y dice cuáles dúos de este slice ya están migrados y qué modifican en la PC.
 
-## Principio: una sola puerta a `/usr/`
+## Qué es un dúo
 
-Ningún binario, demonio ni unidad del sistema se instala copiando archivos sueltos a mano sobre `/usr/local/bin` o `/etc/systemd/system`. Todo software global entra como paquete Pacman compuesto por dos repositorios:
+Un dúo son dos repositorios para una misma herramienta.
 
-1. **Repositorio de producto (upstream):** código fuente agnóstico, assets, pruebas y `Makefile` compatible con `DESTDIR`, versionado por tags semánticos (`vX.Y.Z`).
-2. **Repositorio de distribución Arch (`-arch`):** `PKGBUILD`, `.SRCINFO`, scripts `.install` (cuando el paquete inicializa archivos de `/etc/` sin pisar configuración existente) y pruebas de empaquetado.
+1. **Repositorio de producto.** Tiene el código, los assets, las pruebas y un `Makefile` con `DESTDIR`. Se versiona con tags (`v0.3.4`). No tiene `PKGBUILD`.
+2. **Repositorio `-arch`.** Tiene el `PKGBUILD`, `.SRCINFO` y, si hace falta, un `.install`. Su trabajo es construir el paquete Pacman a partir de un tag o commit fijado del producto, e instalar esos archivos en rutas del sistema.
 
-## Árbol de decisión canónico
+El `-arch` no crea carpetas compartidas, no clona repositorios y no deja enlaces en los homes. Eso lo hace el comando del producto, después de que el paquete ya está instalado, y lo dispara chezmoi en `haku`.
 
-```mermaid
-flowchart TD
-    Start["Identificar componente a extraer o empaquetar"] --> CheckDaemon{"¿Corre en segundo plano como daemon,\nusa watchers inotify o requiere unidades systemd?"}
+La razón es una sola puerta a `/usr/`. Ningún binario, demonio ni unidad se copia a mano a `/usr/local/bin` o `/etc/systemd/system`. Entra como paquete.
 
-    CheckDaemon -- "SÍ" --> ArqB["Arquetipo B: Infraestructura y demonios\n(estilo haku-os/aur-shared_dir)"]
-    CheckDaemon -- "NO" --> ArqA["Arquetipo A: Herramientas CLI y aplicaciones\n(ejecución bajo demanda)"]
-```
+## Cómo se decide el arquetipo
 
-## Comparativa de arquetipos
+- **Arquetipo A.** Herramienta que se invoca, termina y no necesita servicio. Destino típico: `/usr/bin/`, `/usr/share/applications/`, `/usr/share/icons/`.
+- **Arquetipo B.** Demonio, watcher, timer, regla udev o permisos que siguen vivos bajo systemd. Destino típico: `/usr/bin/`, `/opt/<paquete>/`, `/usr/lib/systemd/system/`, `/usr/lib/udev/rules.d/`.
 
-| Característica | Arquetipo A (CLI y activos estáticos) | Arquetipo B (infraestructura y demonios) |
+Los dos dúos migrados en este slice son arquetipo B.
+
+## Dúos migrados en este slice
+
+### 1. Carpetas compartidas: `shared_dir`
+
+| Pieza | Repositorio | Para qué sirve |
 | --- | --- | --- |
-| **Tipo de software** | Binarios CLI/TUI, scripts bajo demanda, entradas `.desktop`, iconos. | Demonios, watchers `inotifywait`, timers periódicos, reglas `udev`, gestión de ACLs. |
-| **Tiempo de vida** | Efímero (se invoca, cumple su tarea y termina). | Persistente o periódico bajo `systemd`. |
-| **Unidades systemd** | Ninguna. | Obligatorias (`.service`, `.timer`, `.path`) en `/usr/lib/systemd/system/`. |
-| **Destinos típicos** | `/usr/bin/`, `/usr/share/applications/`, `/usr/share/icons/` | `/usr/bin/`, `/opt/<paquete>/`, `/usr/lib/systemd/system/`, `/usr/lib/udev/rules.d/` |
-| **Ejemplos canónicos** | Utilidades CLI y paquetes de lanzadores. | [haku-os/aur-shared_dir](https://github.com/haku-os/aur-shared_dir) + [haku-os/aur-shared_dir-arch](https://github.com/haku-os/aur-shared_dir-arch); [haku-os/aur-synchub](https://github.com/haku-os/aur-synchub) + [haku-os/aur-synchub-arch](https://github.com/haku-os/aur-synchub-arch). |
+| Producto | [haku-os/aur-shared_dir](https://github.com/haku-os/aur-shared_dir) | Contiene `shared_dir`, la reparación de permisos, los watchers y los assets de enlaces, wrappers y Android. El comando `shared_dir --slice` es el único creador y reparador de las carpetas compartidas de este slice. |
+| Paquete | [haku-os/aur-shared_dir-arch](https://github.com/haku-os/aur-shared_dir-arch), rama `master` | Construye el paquete `shared_dir`. La versión empaquetada es `0.3.4-1`, desde el tag `v0.3.4`. |
 
-> [!CAUTION]
-> **Cero sobrediseño:** no usar el Arquetipo B para utilidades estáticas o lanzadores. Si no necesita bucle continuo, `inotifywait` ni supervisión de `systemd`, pertenece al Arquetipo A.
+Qué instala el paquete `shared_dir` en la PC:
 
-## Procedimiento de extracción paso a paso
+- `/usr/bin/shared_dir`
+- `/usr/bin/fix_shared_dir_perms.sh`
+- watchers en `/usr/bin`: `z-perms_watcher.sh`, `z-drive-perms_watcher.sh`, `zt-perms_watcher.sh`, `z-home-repos-perms_watcher.sh`, `android-sdk-perms_watcher.sh`, `android-projects-perms_watcher.sh`
+- unidades en `/usr/lib/systemd/system`: `z-perms`, `z-drive-perms`, `zt-perms`, `z-home-repos-perms`, `android-sdk-perms` y `android-projects-perms`, cada una con `.service` y `.timer`
+- el árbol del producto en `/opt/shared_dir/`, incluidos los wrappers de Neovim y los archivos de variables de Android
+- `/usr/share/applications/shared_dir.desktop`
 
-```mermaid
-sequenceDiagram
-    autonumber
-    participant Origen as Dotfiles / Scripts viejos
-    participant Producto as Repo Producto (upstream)
-    participant Arch as Repo Distribución (-arch)
-    participant Chezmoi as haku (chezmoi)
+Qué hace después `shared_dir --slice`, cuando chezmoi lo corre con sudo:
 
-    Origen->>Producto: Aislar código fuente, assets y pruebas
-    Producto->>Producto: Publicar release semántico (tag vX.Y.Z)
-    Producto->>Arch: Fijar pkgver / commit y sha256sums en PKGBUILD
-    Arch->>Arch: Validar makepkg y pruebas de instalación
-    Arch->>Chezmoi: Instalar paquete desde chezmoi (o Pacman)
-    Chezmoi->>Origen: Retirar copias viejas tras verificar pruebas
-```
+- crea o repara las 31 carpetas del slice con `root:wheel`, modo `2770` y ACL de `wheel`, salvo `/opt/src`
+- clona los repositorios del slice si faltan, sin pisar un clon que ya existe
+- deja los enlaces del sistema, de cada home de `wheel` y de `/etc/skel`
+- instala los wrappers `/usr/local/bin/nvim`, `rvim`, `cvim`, `2kvim` y `craftvim`
+- instala las variables de Android
+- registra `safe.directory`
+- crea la papelera XDG
 
-### 1. Repositorio de producto (upstream)
-1. Organizar el árbol sin metadatos de Arch (`bin/`, `scripts/`, `systemd/`, `udev/`, `tests/`, `Makefile` con `DESTDIR`).
-2. Agregar pruebas reproducibles sobre comportamiento visible.
-3. Publicar un tag semántico (`v1.0.0`, `v0.3.3`, etc.).
+El detalle de cada carpeta, clon y enlace está en [[Carpetas compartidas y synchub]].
 
-### 2. Repositorio de empaquetado Arch (`-arch`)
-1. Apuntar `PKGBUILD` al tarball del tag o commit fijado con `sha256sums` reales.
-2. Instalar ejecutables en `/usr/bin/`, unidades en `/usr/lib/systemd/system/` y reglas udev en `/usr/lib/udev/rules.d/`.
-3. Si el paquete entrega archivos editables en `/etc/`, declararlos en `backup=()` y crear valores iniciales en `.install` sin sobrescribir archivos existentes.
-4. Regenerar `.SRCINFO` (`makepkg --printsrcinfo > .SRCINFO`) y validar instalación limpia.
+### 2. Sincronización y montaje cloud: `synchub`
 
-### 3. Integración en `haku` y retiro de copias viejas
-1. Instalar el paquete desde `haku` (`dotfiles/`) y habilitar sus unidades en el orden correcto.
-2. Verificar el comportamiento de extremo a extremo con `scripts/test-chezmoi-slice.sh`.
-3. Retirar copias vendorizadas y creadores viejos de los repositorios de origen solo después de que pasen las pruebas.
+| Pieza | Repositorio | Para qué sirve |
+| --- | --- | --- |
+| Producto | [haku-os/aur-synchub](https://github.com/haku-os/aur-synchub) | Contiene el comando `synchub`, los objetivos declarativos, las unidades, la regla udev y la lógica de sincronización con rclone. |
+| Paquete | [haku-os/aur-synchub-arch](https://github.com/haku-os/aur-synchub-arch), rama `main` | Construye el paquete `synchub`. La versión empaquetada es `0.1.0-2`, fijada al commit `2b91de6` del producto, que ya no enlaza homes ni `/etc/skel`. |
 
-## Dúos activos en este cuaderno
+Qué instala el paquete `synchub` en la PC:
 
-- **Carpetas compartidas:** [haku-os/aur-shared_dir](https://github.com/haku-os/aur-shared_dir) y [haku-os/aur-shared_dir-arch](https://github.com/haku-os/aur-shared_dir-arch) — detalle operativo en `vault/notes/Carpetas compartidas y synchub.md`.
-- **Sincronización y montaje cloud:** [haku-os/aur-synchub](https://github.com/haku-os/aur-synchub) y [haku-os/aur-synchub-arch](https://github.com/haku-os/aur-synchub-arch).
+- `/usr/bin/synchub`
+- `/etc/synchub/targets.d/boveda.conf`, `idalia.conf`, `tries.conf` y `uploads-gracie.conf`
+- `/usr/lib/systemd/system/synchub@.service` y `synchub@.timer`
+- `/usr/lib/systemd/system/synchub-btrfs-attach.service`
+- `/usr/lib/udev/rules.d/99-almacen-btrfs.rules`
+- `/etc/rclone/exclusiones-sync.txt`, `sync-idalia.conf` y `sync-uploads-gracie.conf`
+- `RCLONE_CONFIG=/etc/rclone/rclone.conf` en `/etc/environment.d/20-rclone.conf`, `/etc/profile.d/20-rclone.sh` y `/etc/fish/conf.d/rclone.fish`
+- `/etc/fuse.conf`, con `user_allow_other`
+- `/usr/lib/systemd/system/rclone-gdrive-mount.service`
+
+Instalar el paquete no habilita esas unidades. Chezmoi las habilita después, y solo el montaje de rclone, cuando `/z-drive/cloud` ya existe.
+
+`synchub add <nombre>` crea `/z-drive/<nombre>` con el contrato compartido. No crea enlaces en `/home/*` ni en `/etc/skel`. Esos enlaces los deja `shared_dir`.
+
+## Quién aplica esto en la PC
+
+`haku`, con chezmoi y raíz en `dotfiles/`, es quien instala los dos paquetes y corre el dúo de carpetas.
+
+1. Deja `~/.config/rclone/rclone.conf` apuntando a `/etc/rclone/rclone.conf`.
+2. Si `shared_dir` es menor que `0.3.4`, lo construye desde `aur-shared_dir-arch`. Si `synchub` es menor que `0.1.0-2`, lo construye desde `aur-synchub-arch`.
+3. Corre `sudo shared_dir --slice --no-monitoring` y deja el enlace de rclone en `/etc/skel`.
+4. Habilita y arranca los watchers de permisos, después de que existan las seis raíces vigiladas.
+5. Habilita el montaje de Google Drive si existe `/z-drive/cloud`. Lo arranca solo si `/etc/rclone/rclone.conf` define `[gdrive]`.
+
+El resultado carpeta por carpeta está en [[Carpetas compartidas y synchub]].
