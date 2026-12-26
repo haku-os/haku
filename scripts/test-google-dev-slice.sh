@@ -25,7 +25,7 @@ assert_eq() {
 
 # 1. Declaraciones en datos
 grep -Fq 'name: google-dev' "$DUOS_YAML" && pass "duos.yaml declara google-dev" || fail "duos.yaml no declara google-dev"
-grep -Fq 'min_version: "0.1.0-1"' "$DUOS_YAML" && pass "duos.yaml fija min_version 0.1.0-1" || fail "duos.yaml sin min_version 0.1.0-1"
+grep -Fq 'min_version: "0.1.1-1"' "$DUOS_YAML" && pass "duos.yaml fija min_version 0.1.1-1" || fail "duos.yaml sin min_version 0.1.1-1"
 [[ -f "$GD_YAML" ]] && pass "existe google-dev.yaml" || fail "falta google-dev.yaml"
 
 # 2. Higiene: no pisa storage.yaml ni synchub.yaml, sin chmod -R g+rwX
@@ -64,7 +64,8 @@ run_sb() {
 }
 
 run_sb
-assert_eq "invoca google-dev-setup con --root" "google-dev-setup --root $tmp/root" "$(cat "$log")"
+expected_args="google-dev-setup --java java-21-openjdk --sdk-root /opt/android-sdk --components platform-tools,platforms;android-35,build-tools;35.0.0 --chrome-link /usr/local/bin/google-chrome --root $tmp/root"
+assert_eq "invoca google-dev-setup con flags de google-dev.yaml y --root" "$expected_args" "$(cat "$log")"
 
 : >"$log"
 run_sb
@@ -73,7 +74,7 @@ assert_eq "segunda corrida sin cambios es no-op (run_onchange_)" "" "$(cat "$log
 # Cambiar google-dev.yaml dispara re-ejecución
 printf '\n# trigger\n' >>"$tmp/src/.chezmoidata/google-dev.yaml"
 run_sb
-assert_eq "re-ejecuta al cambiar google-dev.yaml" "google-dev-setup --root $tmp/root" "$(cat "$log")"
+assert_eq "re-ejecuta al cambiar google-dev.yaml" "$expected_args" "$(cat "$log")"
 
 # 4. Comprobación opcional de retiro en orígenes
 if [[ -n "${RF_DOTFILES_ROOT:-}" && -d "$RF_DOTFILES_ROOT" ]]; then
