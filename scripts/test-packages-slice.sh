@@ -108,8 +108,8 @@ setup_sandbox() {
 }
 JSON
 
-  # Simular únicamente el script de paquetes (sin tocar 00-duos ni 10-storage)
-  rm -rf "$sb/src/.chezmoiscripts/00-duos" "$sb/src/.chezmoiscripts/10-storage"
+  # Simular únicamente el script de paquetes (sin tocar 00-duos, 10-storage ni 20-google-dev)
+  rm -rf "$sb/src/.chezmoiscripts/00-duos" "$sb/src/.chezmoiscripts/10-storage" "$sb/src/.chezmoiscripts/20-google-dev"
 
   cat >"$sb/bin/sudo" <<'SH'
 #!/usr/bin/env bash

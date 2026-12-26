@@ -13,7 +13,7 @@ Integración declarativa de la Suite Google Dev en `haku` mediante el dúo `haku
 
 ## Componentes cubiertos
 
-- **Ecosistema Antigravity**: Antigravity 2.0, Antigravity IDE, CLI (`agy`) y Python SDK (`google-antigravity`).
+- **Ecosistema Antigravity**: Antigravity 2.0, Antigravity IDE, CLI (`agy`); el Python SDK (`google-antigravity`) es opcional y solo se intenta instalar si `python-pip` está disponible.
 - **Desarrollo Android y Compose**: Android Studio Canary (BYOA), Java 21 LTS por defecto (con JDK 17 disponible), Kotlin CLI, Gradle, `platform-tools`, `platforms;android-35` y `build-tools;35.0.0` en `/opt/android-sdk`.
 - **Hardware y grupos**: grupo `adbusers` y membresía `kvm,adbusers` para usuarios no-root de `wheel`; verificación de aceleración `/dev/kvm` para emuladores AVD.
 - **Cloud, Firebase y navegador**: `gcloud`, `firebase` y symlink global `/usr/local/bin/google-chrome -> /usr/bin/google-chrome-stable`.
