@@ -145,8 +145,8 @@ mkdir -p \
 # Sembrar un remoto [gdrive] en el sandbox para validar la ruta completa con arranque.
 printf '[gdrive]\ntype = drive\n' > "$sandbox_root/etc/rclone/rclone.conf"
 
-# Estado inicial del sandbox: shared_dir en v0.3.2 (ya no basta) y synchub ausente.
-printf 'shared_dir 0.3.2-1\n' > "$sandbox_db/installed"
+# Estado inicial del sandbox: shared_dir en v0.3.3 y synchub en 0.1.0-1 (ambos requieren upgrade).
+printf 'shared_dir 0.3.3-1\nsynchub 0.1.0-1\n' > "$sandbox_db/installed"
 
 # Wrappers del sandbox para aislar pacman, makepkg, systemctl y sudo del host.
 cat > "$sandbox_bin/pacman" <<EOF
@@ -404,22 +404,25 @@ else
   mal "chezmoi apply falló"
 fi
 
-# 2. Confirmar instalación de los dos dúos (shared_dir >= v0.3.3 y synchub).
+# 2. Confirmar instalación de los dos dúos (shared_dir >= v0.3.4 y synchub >= 0.1.0-2).
 installed_shared_dir="$("$sandbox_bin/pacman" -Q shared_dir 2>/dev/null || true)"
 installed_shared_dir_ver="$(awk '{print $2}' <<<"$installed_shared_dir")"
 if [[ -n "$installed_shared_dir_ver" ]] \
-  && [[ "$(vercmp "$installed_shared_dir_ver" "0.3.3")" -ge 0 ]] \
+  && [[ "$(vercmp "$installed_shared_dir_ver" "0.3.4")" -ge 0 ]] \
   && [[ -x "$sandbox_root/usr/bin/shared_dir" ]]; then
-  ok "dúo shared_dir instalado en >= v0.3.3 ($installed_shared_dir)"
+  ok "dúo shared_dir instalado en >= v0.3.4 ($installed_shared_dir)"
 else
-  mal "dúo shared_dir no quedó en >= v0.3.3 (actual: ${installed_shared_dir:-ausente})"
+  mal "dúo shared_dir no quedó en >= v0.3.4 (actual: ${installed_shared_dir:-ausente})"
 fi
 
 installed_synchub="$("$sandbox_bin/pacman" -Q synchub 2>/dev/null || true)"
-if [[ -n "$installed_synchub" && -x "$sandbox_root/usr/bin/synchub" && -f "$sandbox_root/usr/lib/systemd/system/rclone-gdrive-mount.service" ]]; then
-  ok "dúo synchub instalado ($installed_synchub)"
+installed_synchub_ver="$(awk '{print $2}' <<<"$installed_synchub")"
+if [[ -n "$installed_synchub_ver" ]] \
+  && [[ "$(vercmp "$installed_synchub_ver" "0.1.0-2")" -ge 0 ]] \
+  && [[ -x "$sandbox_root/usr/bin/synchub" && -f "$sandbox_root/usr/lib/systemd/system/rclone-gdrive-mount.service" ]]; then
+  ok "dúo synchub instalado en >= 0.1.0-2 ($installed_synchub)"
 else
-  mal "dúo synchub no quedó instalado (actual: ${installed_synchub:-ausente})"
+  mal "dúo synchub no quedó en >= 0.1.0-2 (actual: ${installed_synchub:-ausente})"
 fi
 
 # 3. Confirmar todas las carpetas del slice con el contrato (y /opt/src con su dueño).
@@ -561,6 +564,12 @@ if [[ -x "$sandbox_bin/synchub" ]]; then
     SYNCHUB_SKEL_DIR="$sandbox_root/etc/skel" \
     synchub add prueba-slice >/dev/null; then
     assert_contract_dir "$sandbox_root/z-drive/prueba-slice" "root" "synchub add /z-drive/prueba-slice"
+    if [[ -e "$sandbox_root/home/tester/prueba-slice" || -L "$sandbox_root/home/tester/prueba-slice" \
+      || -e "$sandbox_root/etc/skel/prueba-slice" || -L "$sandbox_root/etc/skel/prueba-slice" ]]; then
+      mal "synchub add prueba-slice no debe crear enlaces en homes ni /etc/skel"
+    else
+      ok "synchub add prueba-slice dejó de enlazar homes y /etc/skel"
+    fi
   else
     mal "synchub add prueba-slice falló"
   fi
@@ -697,7 +706,24 @@ for trash_root in /z /z-drive /zt /z-home-repos /opt/android-sdk /z/android-proj
   fi
 done
 
-# 10. Confirmar que la documentación del slice incluye estándar del dúo, ADR 0002 y nombres nuevos.
+if sudo test -d "$sandbox_root/.Trash-1000/files" \
+  && sudo test -d "$sandbox_root/.Trash-1000/info" \
+  && [[ "$(sudo stat -c '%a' "$sandbox_root/.Trash-1000")" == "700" ]] \
+  && [[ "$(sudo stat -c '%u:%g' "$sandbox_root/.Trash-1000")" == "1000:1000" ]]; then
+  ok "papelera XDG freedesktop por usuario .Trash-1000/{files,info} (0700 1000:1000)"
+else
+  mal "falta papelera XDG freedesktop por usuario .Trash-1000 en el punto de montaje"
+fi
+
+for owned_rel in Work Android .config/noctalia Pictures/Wallpapers .local/share/clavis/wallpapers; do
+  if [[ -d "$sandbox_home/$owned_rel" && "$(stat -c '%u:%g' "$sandbox_home/$owned_rel")" == "1000:1000" ]]; then
+    ok "propiedad de ~/$owned_rel devuelta al usuario (1000:1000)"
+  else
+    mal "~/$owned_rel quedó con propiedad incorrecta ($(stat -c '%u:%g' "$sandbox_home/$owned_rel" 2>/dev/null || echo ausente))"
+  fi
+done
+
+# 10. Confirmar que la documentación del slice incluye estándar del dúo, ADR 0002, synchub (02.4) y nombres nuevos.
 if grep -rnq 'haku-os/aur-shared_dir-arch' "$REPO_ROOT/vault/notes" "$REPO_ROOT/docs" 2>/dev/null \
   && grep -rnq 'haku-os/aur-shared_dir\b' "$REPO_ROOT/vault/notes" "$REPO_ROOT/docs" 2>/dev/null; then
   ok "documentación nombra haku-os/aur-shared_dir y haku-os/aur-shared_dir-arch"
@@ -711,6 +737,15 @@ if [[ -f "$REPO_ROOT/docs/adr/0002-arbol-de-decision-y-estandar-duo-repositorios
   ok "estándar del dúo y ADR 0002 presentes en haku sin nombres viejos"
 else
   mal "falta estándar del dúo/ADR 0002 o quedan referencias a pj-domina-rf-shared_dir"
+fi
+
+if grep -Fq 'targets.d' "$REPO_ROOT/vault/notes/Carpetas compartidas y synchub.md" \
+  && grep -Fq 'synchub status' "$REPO_ROOT/vault/notes/Carpetas compartidas y synchub.md" \
+  && grep -Fq 'GFS' "$REPO_ROOT/vault/notes/Carpetas compartidas y synchub.md" \
+  && grep -Fq '99-almacen-btrfs.rules' "$REPO_ROOT/vault/notes/Carpetas compartidas y synchub.md"; then
+  ok "documentación operativa de synchub (targets.d, CLI, GFS y udev) presente en haku"
+else
+  mal "documentación operativa de synchub incompleta en haku"
 fi
 
 # 11. Confirmar que workstation, rf-dotfiles y kaku ya no crean /z*.
@@ -804,11 +839,33 @@ else
   for rel in \
     'scripts/android-stack/pj-domina-rf-shared_dir' \
     'scripts/synchub' \
+    'scripts/sync-stack/systemd/rclone-gdrive-mount.service' \
     'assets/system/usr/local/bin/synchub' \
     'assets/system/usr/local/bin/fix_shared_dir_perms.sh' \
     'assets/system/usr/local/bin/z-perms_watcher.sh' \
     'assets/system/etc/systemd/system/rclone-gdrive-mount.service' \
     'assets/system/etc/udev/rules.d/99-almacen-btrfs.rules' \
+    'assets/system/etc/rclone/exclusiones-sync.txt' \
+    'assets/system/etc/rclone/rclone.conf' \
+    'assets/system/etc/rclone/sync-idalia.conf' \
+    'assets/system/etc/rclone/sync-uploads-gracie.conf' \
+    'assets/system/etc/fuse.conf' \
+    'assets/system/etc/environment.d/10-android.conf' \
+    'assets/system/etc/environment.d/20-rclone.conf' \
+    'assets/system/usr/local/bin/nvim' \
+    'assets/system/usr/local/bin/rvim' \
+    'assets/system/usr/local/bin/cvim' \
+    'assets/system/usr/local/bin/2kvim' \
+    'assets/system/usr/local/bin/craftvim' \
+    'assets/system/etc/skel/_boveda' \
+    'assets/system/etc/skel/Cloud' \
+    'assets/system/etc/skel/Idalia' \
+    'assets/system/etc/skel/Uploads-Gracie' \
+    'assets/system/etc/skel/Vaughan' \
+    'assets/system/etc/skel/Work/tries' \
+    'assets/system/etc/skel/Android/Sdk' \
+    'assets/system/etc/skel/.config/rclone/rclone.conf' \
+    'assets/system/etc/skel/.config/fish/conf.d/android.fish' \
     '02 - Almacenamiento Compartido/02.4 - Suite Declarativa synchub y Automatizacion Udev.md' \
     '07 - Referencias del Sistema/07.6 - Estandar de Duo Repositorios y Arbol de Decision (git-setup vs shared_dir).md' \
     'docs/adr/0002-arbol-de-decision-y-estandar-duo-repositorios.md'
@@ -909,12 +966,47 @@ else
   else
     assert_grep_absent "$ob_file" 'run ln -sfn "$target_path" "$link_path"' 'creación de symlinks /z/fo-omarchy y /z/fork-docs en onboard-machine.sh'
   fi
+
+  # forkhub (scripts + assets + repos.d) ya no hace chmod -R g+rwX sobre carpetas compartidas.
+  for fk_perm in \
+    "$WORKSTATION_ROOT/scripts/forkhub/forkhub" \
+    "$WORKSTATION_ROOT/assets/system/usr/local/bin/forkhub" \
+    "$WORKSTATION_ROOT/scripts/forkhub/repos.d"/*.conf \
+    "$WORKSTATION_ROOT/assets/system/etc/forkhub/repos.d"/*.conf
+  do
+    assert_grep_absent "$fk_perm" 'chmod -R g+rwX' "chmod -R g+rwX en ${fk_perm##*/}"
+  done
+
+  assert_grep_absent "$cw_file" 'chmod -R g+rwX /opt/android-sdk' 'chmod -R g+rwX /opt/android-sdk en converge-workstation.sh'
+  assert_grep_absent "$WORKSTATION_ROOT/scripts/omarchy-onboarding/install-haku.sh" 'install -d -o "$INVOKING_USER" -g wheel -m 2770 "$BUILD_DIR"' 'creación de /opt/src en install-haku.sh'
+  assert_grep_absent "$WORKSTATION_ROOT/scripts/secrets/desbloquear-secretos.sh" 'ln -sfn /etc/rclone/rclone.conf' 'enlace rclone en desbloquear-secretos.sh'
+  assert_grep_absent "$WORKSTATION_ROOT/assets/system/usr/local/bin/disposable-session-manager.sh" 'ln -snf /z/wallpaper-collection' 'symlink incompatible de wallpapers en disposable-session-manager.sh'
+  assert_grep_absent "$WORKSTATION_ROOT/scripts/sync-stack/instalar.sh" 'sed -i .*user_allow_other' 'edición de /etc/fuse.conf en sync-stack/instalar.sh' -E
+  assert_grep_absent "$WORKSTATION_ROOT/05 - Suite de Desarrollo Neovim/05.1 - Arquitectura Neovim Dual Compartida (z-nvims).md" 'omarchy:wheel' 'omarchy:wheel en 05.1'
+  assert_grep_absent "$WORKSTATION_ROOT/07 - Referencias del Sistema/07.5 - Catalogo y Manual de Herramientas CLI del Playbook.md" 'omarchy:wheel' 'omarchy:wheel en 07.5'
 fi
 
 if [[ ! -d "$RF_DOTFILES_ROOT" ]]; then
   mal "falta árbol rf-dotfiles en $RF_DOTFILES_ROOT"
 else
   ok "árbol rf-dotfiles en $RF_DOTFILES_ROOT"
+  for dot_rel in \
+    'symlink__boveda' \
+    'symlink_Cloud' \
+    'symlink_Idalia' \
+    'symlink_Uploads-Gracie' \
+    'symlink_Vaughan' \
+    'dot_Work/symlink_tries' \
+    'dot_Android/symlink_Sdk' \
+    'dot_config/rclone/symlink_rclone.conf' \
+    'run_after_00-xdg-trash.sh'
+  do
+    assert_path_absent "$RF_DOTFILES_ROOT" "$dot_rel"
+  done
+  assert_grep_absent \
+    "$RF_DOTFILES_ROOT/run_onchange_after_install-repos-sync.sh.tmpl" \
+    'git config --file "$cfg" --add safe.directory' \
+    'safe.directory duplicado en run_onchange_after_install-repos-sync.sh.tmpl'
   assert_grep_absent \
     "$RF_DOTFILES_ROOT/run_onchange_before_01-install-packages.sh.tmpl" \
     'git clone .*wallpaper-collection' \
