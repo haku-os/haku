@@ -1,0 +1,126 @@
+#!/usr/bin/env bash
+# Instala paquetes de terceros faltantes declarados en .chezmoidata/packages.json.
+# Corre en fase 00-base antes de 00-duos (los dúos propios pueden depender de estos paquetes).
+# packages-sha256: {{ include ".chezmoidata/packages.json" | sha256sum }}
+{{ template "haku-lib.sh" . }}
+
+readonly OFFICIAL_PKGS=(
+{{- range .packages.official }}
+  {{ . | quote }}
+{{- end }}
+)
+
+readonly PERSONAL_PKGS=(
+{{- range .packages.personal }}
+  {{ . | quote }}
+{{- end }}
+)
+
+readonly AUR_PKGS=(
+{{- range .packages.aur }}
+  {{ . | quote }}
+{{- end }}
+)
+
+SUDO_CMD=""
+
+ensure_sudo() {
+  if [[ "$EUID" -eq 0 ]]; then
+    SUDO_CMD=""
+    return 0
+  fi
+
+  haku_sudo_prime
+  if sudo -n true 2>/dev/null; then
+    SUDO_CMD="sudo"
+    return 0
+  fi
+
+  if [[ "${HAKU_APPLY_FULL:-0}" == "1" || "${RF_APPLY_FULL:-0}" == "1" ]]; then
+    haku_die packages "apply completo sin privilegios sudo: no se pueden sincronizar paquetes."
+  fi
+
+  haku_warn packages "sin privilegios sudo; se omite la sincronización de paquetes del sistema"
+  return 1
+}
+
+# Acepta entradas "repo/paquete": pacman -Qi solo entiende el nombre base,
+# mientras que pacman -Si/-S sí usan el prefijo de repositorio para fijar el origen.
+pkg_installed() {
+  pacman -Qi "${1##*/}" >/dev/null 2>&1
+}
+
+collect_missing_pacman() {
+  local -n _out="$1"
+  shift
+  local pkg
+  for pkg in "$@"; do
+    if ! pkg_installed "$pkg" && pacman -Si "$pkg" >/dev/null 2>&1; then
+      _out+=("$pkg")
+    fi
+  done
+}
+
+collect_missing_aur() {
+  local -n _out="$1"
+  shift
+  local pkg
+  for pkg in "$@"; do
+    if ! pkg_installed "$pkg"; then
+      _out+=("$pkg")
+    fi
+  done
+}
+
+install_pacman_batch() {
+  local -a missing=()
+  collect_missing_pacman missing "${OFFICIAL_PKGS[@]}" "${PERSONAL_PKGS[@]}"
+
+  if pkg_installed "herdr" && pacman -Qu herdr >/dev/null 2>&1; then
+    missing+=("herdr")
+  fi
+
+  if [[ ${#missing[@]} -eq 0 ]]; then
+    haku_skip packages "oficiales y personales al día"
+    return 0
+  fi
+
+  haku_run packages "pacman (${#missing[@]} paquete(s))" \
+    ${SUDO_CMD:+$SUDO_CMD} pacman -S --needed --noconfirm "${missing[@]}"
+}
+
+install_aur_batch() {
+  local -a missing=()
+  collect_missing_aur missing "${AUR_PKGS[@]}"
+
+  if [[ ${#missing[@]} -eq 0 ]]; then
+    haku_skip packages "AUR al día"
+    return 0
+  fi
+
+  if ! command -v yay >/dev/null 2>&1; then
+    haku_warn packages "yay no está instalado; ${#missing[@]} paquete(s) AUR pendientes"
+    return 0
+  fi
+
+  if [[ "$EUID" -eq 0 ]]; then
+    local real_user="${SUDO_USER:-omarchy}"
+    haku_run packages "yay como ${real_user} (${#missing[@]} paquete(s))" \
+      sudo -u "$real_user" yay -S --needed --noconfirm "${missing[@]}" || \
+      haku_warn packages "algunos paquetes AUR no pudieron instalarse"
+  else
+    haku_run packages "yay (${#missing[@]} paquete(s))" \
+      yay -S --needed --noconfirm "${missing[@]}" || \
+      haku_warn packages "algunos paquetes AUR no pudieron instalarse"
+  fi
+}
+
+main() {
+  if ! ensure_sudo; then
+    return 0
+  fi
+  install_pacman_batch
+  install_aur_batch
+}
+
+main "$@"
