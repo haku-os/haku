@@ -20,7 +20,7 @@ Esta nota dice qué queda en la PC si se corre el runbook de `haku` en la rama `
 
 Los datos del slice son declarativos en `dotfiles/.chezmoidata/` (`duos.yaml` y `storage.yaml`) y los scripts `run_onchange_` viven bajo `dotfiles/.chezmoiscripts/` compartiendo `dotfiles/.chezmoitemplates/haku-lib.sh`. Si los manifiestos no cambian, `chezmoi apply` termina sin re-ejecutarlos; cualquier cambio de versión o unidad dispara solo las fases afectadas.
 
-1. `dotfiles/.chezmoiscripts/00-duos/run_onchange_before_10-install-duos.sh.tmpl` instala o actualiza `shared_dir` (`>= 0.3.5` desde `haku-os/aur-shared_dir-arch`) y `synchub` (`>= 0.1.0-3` desde `haku-os/aur-synchub-arch`, que también deja `/etc/skel/.config/rclone/rclone.conf -> /etc/rclone/rclone.conf`).
+1. `dotfiles/.chezmoiscripts/00-duos/run_onchange_before_10-install-duos.sh.tmpl` instala o actualiza `shared_dir` (`>= 0.3.6` desde `haku-os/aur-shared_dir-arch`) y `synchub` (`>= 0.1.0-3` desde `haku-os/aur-synchub-arch`, que también deja `/etc/skel/.config/rclone/rclone.conf -> /etc/rclone/rclone.conf`).
 2. `dotfiles/.chezmoiscripts/10-storage/run_onchange_before_20-converge-shared-dirs.sh.tmpl` corre `sudo shared_dir --slice --no-monitoring` antes de aplicar dotfiles de usuario.
 3. `dotfiles/dot_config/rclone/symlink_rclone.conf` deja `~/.config/rclone/rclone.conf` apuntando a `/etc/rclone/rclone.conf`.
 4. `dotfiles/.chezmoiscripts/10-storage/run_onchange_after_25-enable-watchers.sh.tmpl` exige que existan las 6 rutas declaradas en `storage.yaml` y ejecuta `systemctl enable --now` sobre sus servicios y timers de permisos.
@@ -109,7 +109,7 @@ En cada home de un miembro de `wheel`, excepto `root`, y en `/etc/skel`:
 | `Pictures/Wallpapers/video` | `/z/wallpaper-collection/video` |
 | `.config/noctalia/wallpapers` | `/z/wallpaper-collection` |
 
-Si el enlace ya existe, se reemplaza. En cada home, esos enlaces y sus carpetas padre quedan a nombre de ese usuario.
+Si el enlace ya existe, se reemplaza. Si en esa ruta ya hay un directorio vacío, se reemplaza por el enlace. Si el directorio tiene contenido, o si hay un archivo que no es enlace, se deja y se avisa. Esto vale en cada home de un miembro de `wheel` (excepto `root`), incluido `omarchy`, y en `/etc/skel`. No hay excepción para `omarchy`: recibe los mismos enlaces de home que el resto de `wheel`. En cada home, esos enlaces y sus carpetas padre quedan a nombre de ese usuario.
 
 Enlaces de configuración de `rclone`:
 

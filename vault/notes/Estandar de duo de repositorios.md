@@ -10,7 +10,7 @@ Este runbook fija el estándar para sacar herramientas del sistema hacia paquete
 
 Un dúo son dos repositorios para una misma herramienta.
 
-1. **Repositorio de producto.** Tiene el código, los assets, las pruebas y un `Makefile` con `DESTDIR`. Se versiona con tags (`v0.3.5`). No tiene `PKGBUILD`.
+1. **Repositorio de producto.** Tiene el código, los assets, las pruebas y un `Makefile` con `DESTDIR`. Se versiona con tags (`v0.3.6`). No tiene `PKGBUILD`.
 2. **Repositorio `-arch`.** Tiene el `PKGBUILD`, `.SRCINFO` y, si hace falta, un `.install`. Su trabajo es construir el paquete Pacman a partir de un tag o commit fijado del producto, e instalar esos archivos en rutas del sistema.
 
 El `-arch` no crea carpetas compartidas, no clona repositorios y no deja enlaces en los homes. Eso lo hace el comando del producto, después de que el paquete ya está instalado, y lo dispara chezmoi en `haku`.
@@ -31,7 +31,7 @@ Los dos dúos migrados en este slice son arquetipo B.
 | Pieza | Repositorio | Para qué sirve |
 | --- | --- | --- |
 | Producto | [haku-os/aur-shared_dir](https://github.com/haku-os/aur-shared_dir) | Contiene `shared_dir`, la reparación de permisos, los watchers y los assets de enlaces, wrappers y Android. El comando `shared_dir --slice` es el único creador y reparador de las carpetas compartidas de este slice. |
-| Paquete | [haku-os/aur-shared_dir-arch](https://github.com/haku-os/aur-shared_dir-arch), rama `master` | Construye el paquete `shared_dir`. La versión empaquetada es `0.3.5-1`, desde el tag `v0.3.5`. |
+| Paquete | [haku-os/aur-shared_dir-arch](https://github.com/haku-os/aur-shared_dir-arch), rama `master` | Construye el paquete `shared_dir`. La versión empaquetada es `0.3.6-1`, desde el tag `v0.3.6`. |
 
 Qué instala el paquete `shared_dir` en la PC:
 
@@ -46,7 +46,7 @@ Qué hace después `shared_dir --slice`, cuando chezmoi lo corre con sudo:
 
 - crea o repara las 31 carpetas del slice con `root:wheel`, modo `2770` y ACL de `wheel`, salvo `/opt/src`
 - clona los repositorios del slice si faltan, sin pisar un clon que ya existe
-- deja los enlaces del sistema, de cada home de `wheel` y de `/etc/skel`
+- deja los enlaces del sistema, de cada home de `wheel` (excepto `root`, incluido `omarchy`) y de `/etc/skel`. Si la ruta del enlace ya es un directorio vacío, lo reemplaza por el enlace; si tiene contenido, o si es un archivo que no es enlace, lo deja y avisa. `omarchy` no es una excepción: recibe los mismos enlaces de home que el resto de `wheel`
 - instala los wrappers `/usr/local/bin/nvim`, `rvim`, `cvim`, `2kvim` y `craftvim`
 - instala las variables de Android
 - registra `safe.directory`
@@ -82,7 +82,7 @@ Instalar el paquete no habilita esas unidades. Chezmoi las habilita después, y 
 
 `haku`, con `chezmoi` y raíz en `dotfiles/` (`.chezmoidata/*.yaml` + `.chezmoiscripts/` con `run_onchange_`), orquesta los dos paquetes y el dúo de carpetas:
 
-1. Instala o actualiza `shared_dir` (`>= 0.3.5` desde `aur-shared_dir-arch`) y `synchub` (`>= 0.1.0-3` desde `aur-synchub-arch`, que deja `/etc/skel/.config/rclone/rclone.conf`).
+1. Instala o actualiza `shared_dir` (`>= 0.3.6` desde `aur-shared_dir-arch`) y `synchub` (`>= 0.1.0-3` desde `aur-synchub-arch`, que deja `/etc/skel/.config/rclone/rclone.conf`).
 2. Corre `sudo shared_dir --slice --no-monitoring`.
 3. Deja `~/.config/rclone/rclone.conf` apuntando a `/etc/rclone/rclone.conf`.
 4. Habilita y arranca los watchers de permisos, después de que existan las seis raíces vigiladas.
