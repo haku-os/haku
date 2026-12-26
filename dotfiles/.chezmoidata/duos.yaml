@@ -26,3 +26,7 @@ duos:
     min_version: "0.1.0-1"
     repo: "https://github.com/haku-os/aur-secrets-arch.git"
     branch: "main"
+  - name: vscode-config
+    min_version: "0.1.0-1"
+    repo: "https://github.com/haku-os/aur-vscode-config-arch.git"
+    branch: "main"
