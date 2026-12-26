@@ -165,7 +165,10 @@ synchub remove proyectos
 synchub prune-snapshots gracie
 ```
 
-- **Escudo anti-borrado:** si una carpeta local está vacía en modo `master`, `synchub` aborta para no borrar datos en Google Drive.
+- **Escudo anti-borrado:** si una carpeta local está vacía en modo `master`, `synchub` bloquea la subida para no borrar datos en Google Drive (en ejecución interactiva o con `--strict` sale con código `2`; bajo `systemd` sin TTY registra aviso de reposo y sale `0` para evitar fallos cada 30 min).
+- **Modo seguro en `vaughan`:** en modo normal usa `rclone copy` (nunca borra en la nube); Google Drive es la fuente de verdad.
+- **Reconexión de `[gdrive]` y bóveda `crypt`:** si el token OAuth expira se renueva con `rclone config reconnect gdrive:` usando `RCLONE_CONFIG=/etc/rclone/rclone.conf`; `boveda.conf` sincroniza `/z-drive/boveda` contra `gdrive_boveda:` (AES-256).
+- **Alta y baja de objetivos:** `synchub add <nombre>` crea `/z-drive/<nombre>` con contrato compartido (`2770 root:wheel` + ACLs `g:wheel:rwx`) y su `.conf` sin enlazar homes ni `/etc/skel`; `synchub remove <nombre>` deshabilita el timer y borra solo el `.conf`, conservando los datos locales y sin tocar homes ni `/etc/skel`.
 - **Bootstrap híbrido de 3 pasos (`vaughan`, `idalia`):** en `--pull`/`--replica`, restaura primero desde `ALMACEN_BTRFS` si existe, descarga de Google Drive solo el delta (con `--skip-links`), y replica de vuelta a Btrfs generando snapshot CoW con retención GFS.
 - **GitHub SSoT (`tries`):** antes de respaldar código hacia Drive o Btrfs, ejecuta `git pull --rebase --autostash` no interactivo (`GIT_TERMINAL_PROMPT=0`) y reporta advertencia sin abortar todo el lote si un repositorio falla.
 - **`synchub add`:** crea `/z-drive/<nombre>` con el contrato compartido y no enlaza homes ni `/etc/skel`.

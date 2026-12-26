@@ -59,7 +59,7 @@ El detalle de cada carpeta, clon y enlace está en [[Carpetas compartidas y sync
 | Pieza | Repositorio | Para qué sirve |
 | --- | --- | --- |
 | Producto | [haku-os/aur-synchub](https://github.com/haku-os/aur-synchub) | Contiene el comando `synchub`, los objetivos declarativos, las unidades, la regla udev y la lógica de sincronización con rclone. |
-| Paquete | [haku-os/aur-synchub-arch](https://github.com/haku-os/aur-synchub-arch), rama `main` | Construye el paquete `synchub`. La versión empaquetada es `0.2.0-1` (release `v0.2.0`), con objetivo `vaughan`, `synchub all`, `synchub watch` (`synchub-watch@.service`), `status --json`, GitHub SSoT en `tries`, bootstrap híbrido Btrfs→Drive de 3 pasos y entrega de `/etc/skel/.config/rclone/rclone.conf` en `synchub.install`. |
+| Paquete | [haku-os/aur-synchub-arch](https://github.com/haku-os/aur-synchub-arch), rama `main` | Construye el paquete `synchub`. La versión empaquetada es `0.2.1-1` (release `v0.2.1`), con objetivo `vaughan` (`cloud_mode="copy"`), `synchub all`, `synchub watch` (`synchub-watch@.service`), `status --json`, GitHub SSoT en `tries`, bootstrap híbrido Btrfs→Drive de 3 pasos, `Environment=RCLONE_CONFIG=/etc/rclone/rclone.conf` en sus unidades, modo reposo sin TTY y entrega de `/etc/skel/.config/rclone/rclone.conf` en `synchub.install`. |
 
 Qué instala el paquete `synchub` en la PC:
 
@@ -82,7 +82,7 @@ Instalar el paquete no habilita esas unidades. Chezmoi las habilita después, y 
 
 `haku`, con `chezmoi` y raíz en `dotfiles/` (`.chezmoidata/*.yaml` + `.chezmoiscripts/` con `run_onchange_`), orquesta los dos paquetes y el dúo de carpetas:
 
-1. Instala o actualiza `shared_dir` (`>= 0.3.6` desde `aur-shared_dir-arch`) y `synchub` (`>= 0.2.0-1` desde `aur-synchub-arch`, que deja `/etc/skel/.config/rclone/rclone.conf`).
+1. Instala o actualiza `shared_dir` (`>= 0.3.6` desde `aur-shared_dir-arch`) y `synchub` (`>= 0.2.1-1` desde `aur-synchub-arch`, que deja `/etc/skel/.config/rclone/rclone.conf`).
 2. Corre `sudo shared_dir --slice --no-monitoring`.
 3. Deja `~/.config/rclone/rclone.conf` apuntando a `/etc/rclone/rclone.conf`.
 4. Habilita y arranca los watchers de permisos, después de que existan las seis raíces vigiladas.
