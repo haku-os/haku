@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# run_onchange_after_38-converge-packages.sh.tmpl
+# Orquesta Capa 03 vía workstation-converge (lee packages.json como SSoT).
+# packages.json hash: {{ include ".chezmoidata/packages.json" | sha256sum }}
+# ==============================================================================
+set -euo pipefail
+
+if ! command -v workstation-converge >/dev/null 2>&1; then
+  echo "==> [chezmoi] [03-packages] AVISO: workstation-converge no está instalado aún; se omite Capa 03." >&2
+  exit 0
+fi
+
+ADMIN_USER="{{ .workstation.admin_user }}"
+if [[ -z "$ADMIN_USER" ]]; then
+  if [[ -n "${SUDO_USER:-}" && "${SUDO_USER}" != "root" ]]; then
+    ADMIN_USER="${SUDO_USER}"
+  else
+    ADMIN_USER="$(id -un)"
+  fi
+fi
+
+PACKAGES_FILE="{{ .chezmoi.sourceDir }}/.chezmoidata/packages.json"
+ARGS=(--layer 03 --admin-user "$ADMIN_USER" --packages-file "$PACKAGES_FILE")
+
+echo "==> [chezmoi] [03-packages] workstation-converge ${ARGS[*]}"
+if [[ $EUID -eq 0 ]]; then
+  workstation-converge "${ARGS[@]}"
+else
+  sudo workstation-converge "${ARGS[@]}"
+fi

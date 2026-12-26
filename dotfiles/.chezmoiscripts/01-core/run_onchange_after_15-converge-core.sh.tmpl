@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# run_onchange_after_15-converge-core.sh.tmpl
+# Orquesta Capa 01 vía workstation-converge con parámetros de workstation.yaml.
+# workstation.yaml hash: {{ include ".chezmoidata/workstation.yaml" | sha256sum }}
+# ==============================================================================
+set -euo pipefail
+
+if ! command -v workstation-converge >/dev/null 2>&1; then
+  echo "==> [chezmoi] [01-core] AVISO: workstation-converge no está instalado aún; se omite Capa 01." >&2
+  exit 0
+fi
+
+ADMIN_USER="{{ .workstation.admin_user }}"
+if [[ -z "$ADMIN_USER" ]]; then
+  if [[ -n "${SUDO_USER:-}" && "${SUDO_USER}" != "root" ]]; then
+    ADMIN_USER="${SUDO_USER}"
+  else
+    ADMIN_USER="$(id -un)"
+  fi
+fi
+
+USERS="{{ join " " .workstation.users }}"
+DISPOSABLE_USERS="{{ join " " .workstation.disposable_users }}"
+SDDM_WALLPAPER="{{ .workstation.sddm_wallpaper }}"
+
+ARGS=(--layer 01 --admin-user "$ADMIN_USER")
+[[ -n "$USERS" ]] && ARGS+=(--users "$USERS")
+[[ -n "$DISPOSABLE_USERS" ]] && ARGS+=(--disposable-users "$DISPOSABLE_USERS")
+[[ -n "$SDDM_WALLPAPER" ]] && ARGS+=(--sddm-wallpaper "$SDDM_WALLPAPER")
+
+echo "==> [chezmoi] [01-core] workstation-converge ${ARGS[*]}"
+if [[ $EUID -eq 0 ]]; then
+  workstation-converge "${ARGS[@]}"
+else
+  sudo workstation-converge "${ARGS[@]}"
+fi
