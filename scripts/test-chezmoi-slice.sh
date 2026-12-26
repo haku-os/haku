@@ -101,7 +101,16 @@ if [[ -d "\$cloud_dir" ]]; then
   cloud_existed="yes"
   cloud_mode="\$(stat -c '%a' "\$cloud_dir")"
 fi
-printf 'args=%s cloud_existed=%s cloud_mode=%s\n' "\$*" "\$cloud_existed" "\$cloud_mode" >> "$sandbox_log/systemctl.log"
+dir_snapshot=""
+for rel in /z /z-drive /z-home-repos /zt /z/android-projects /opt/android-sdk; do
+  target="$sandbox_root\$rel"
+  if [[ -d "\$target" ]]; then
+    dir_snapshot+=" \$rel=\$(stat -c '%a' "\$target")"
+  else
+    dir_snapshot+=" \$rel=missing"
+  fi
+done
+printf 'args=%s cloud_existed=%s cloud_mode=%s dirs=%s\n' "\$*" "\$cloud_existed" "\$cloud_mode" "\${dir_snapshot# }" >> "$sandbox_log/systemctl.log"
 EOF
 
 cat > "$sandbox_bin/sudo" <<EOF
@@ -309,6 +318,43 @@ if [[ -f "$sandbox_log/systemctl.log" ]] \
 else
   mal "rclone-gdrive-mount.service no arrancó después de existir /z-drive/cloud"
 fi
+
+# 6b. Confirmar que los watchers, timers y unidades del dúo quedan habilitados y
+# arrancados después de crear y reparar las carpetas.
+watcher_units=(
+  z-perms
+  z-drive-perms
+  z-home-repos-perms
+  zt-perms
+  android-projects-perms
+  android-sdk-perms
+)
+watcher_dirs_ready='/z=2770 /z-drive=2770 /z-home-repos=2770 /zt=2770 /z/android-projects=2770 /opt/android-sdk=2770'
+
+if [[ -x "$sandbox_root/usr/bin/fix_shared_dir_perms.sh" ]]; then
+  ok "script de reparación instalado por el dúo"
+else
+  mal "falta /usr/bin/fix_shared_dir_perms.sh del dúo"
+fi
+
+for unit in "${watcher_units[@]}"; do
+  if [[ -x "$sandbox_root/usr/bin/${unit}_watcher.sh" \
+    && -f "$sandbox_root/usr/lib/systemd/system/${unit}.service" \
+    && -f "$sandbox_root/usr/lib/systemd/system/${unit}.timer" ]]; then
+    ok "dúo instaló ${unit} watcher + service + timer"
+  else
+    mal "dúo no instaló ${unit} watcher + service + timer"
+  fi
+
+  if [[ -f "$sandbox_log/systemctl.log" ]] \
+    && grep -q "args=enable --now ${unit}.service ${unit}.timer " "$sandbox_log/systemctl.log" \
+    && grep "args=enable --now ${unit}.service ${unit}.timer " "$sandbox_log/systemctl.log" \
+      | grep -q "$watcher_dirs_ready"; then
+    ok "${unit}.service y ${unit}.timer habilitados y arrancados después de crear y reparar las carpetas"
+  else
+    mal "${unit}.service y ${unit}.timer no quedaron habilitados y arrancados después de crear y reparar las carpetas"
+  fi
+done
 
 # 7. Confirmar que synchub add deja el contrato con g:wheel.
 if [[ -x "$sandbox_bin/synchub" ]]; then
