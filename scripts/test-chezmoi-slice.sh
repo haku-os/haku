@@ -744,6 +744,34 @@ assert_onboard_no_meta_clone() {
   fi
 }
 
+# Falla si falta el archivo: no marcar OK por ausencia. Falla si vuelve
+# mkdir que crea /z-drive/.sync-state. No falla por mkdir de $LOCAL_DEST,
+# $LOCAL_SNAPSHOTS o ${LOCAL_MOUNT}/idalia.
+assert_sync_no_state_dir_mkdir() {
+  local file="$1"
+  local rel="$2"
+  if [[ ! -e "$file" ]]; then
+    mal "falta $rel; no se aserta el retiro de mkdir de /z-drive/.sync-state"
+    return
+  fi
+  ok "existe $rel"
+  if grep -F -q 'mkdir -p "$STATE_DIR"' "$file"; then
+    mal "sigue mkdir -p \"\$STATE_DIR\" en $rel"
+  else
+    ok "sin mkdir -p \"\$STATE_DIR\" en $rel"
+  fi
+  if grep -F -q 'mkdir -p "$(dirname "$LOG_FILE")"' "$file"; then
+    mal "sigue mkdir -p \"\$(dirname \"\$LOG_FILE\")\" en $rel"
+  else
+    ok "sin mkdir -p \"\$(dirname \"\$LOG_FILE\")\" en $rel"
+  fi
+  if grep -F -q 'mkdir -p "$(dirname "$DELETIONS_LOG")"' "$file"; then
+    mal "sigue mkdir -p \"\$(dirname \"\$DELETIONS_LOG\")\" en $rel"
+  else
+    ok "sin mkdir -p \"\$(dirname \"\$DELETIONS_LOG\")\" en $rel"
+  fi
+}
+
 if [[ ! -d "$WORKSTATION_ROOT" ]]; then
   mal "falta árbol workstation en $WORKSTATION_ROOT"
 else
@@ -795,6 +823,16 @@ else
     "$WORKSTATION_ROOT/assets/system/usr/local/bin/sync-tries" \
     'mkdir -p "$SOURCE" "$VAULT_SOURCE"' \
     'mkdir -p "$SOURCE" "$VAULT_SOURCE" en assets/sync-tries'
+  for sync_rel in \
+    'scripts/sync-stack/sync-tries' \
+    'scripts/sync-stack/sync-vaughan' \
+    'assets/system/usr/local/bin/sync-tries' \
+    'assets/system/usr/local/bin/sync-vaughan'
+  do
+    assert_sync_no_state_dir_mkdir \
+      "$WORKSTATION_ROOT/$sync_rel" \
+      "$sync_rel"
+  done
   for zt_file in \
     "$WORKSTATION_ROOT/scripts/omarchy-onboarding/converge-workstation.sh" \
     "$WORKSTATION_ROOT/scripts/omarchy-onboarding/install-clavis.sh" \
