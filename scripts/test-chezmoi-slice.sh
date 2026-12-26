@@ -340,14 +340,14 @@ fi
 installed_synchub="$("$sandbox_bin/pacman" -Q synchub 2>/dev/null || true)"
 installed_synchub_ver="$(awk '{print $2}' <<<"$installed_synchub")"
 if [[ -n "$installed_synchub_ver" ]] \
-  && [[ "$(vercmp "$installed_synchub_ver" "0.2.0-1")" -ge 0 ]] \
+  && [[ "$(vercmp "$installed_synchub_ver" "0.2.1-1")" -ge 0 ]] \
   && [[ -x "$sandbox_root/usr/bin/synchub" \
     && -f "$sandbox_root/etc/synchub/targets.d/vaughan.conf" \
     && -f "$sandbox_root/usr/lib/systemd/system/synchub-watch@.service" \
     && -f "$sandbox_root/usr/lib/systemd/system/rclone-gdrive-mount.service" ]]; then
-  ok "dúo synchub instalado en >= 0.2.0-1 ($installed_synchub)"
+  ok "dúo synchub instalado en >= 0.2.1-1 ($installed_synchub)"
 else
-  mal "dúo synchub no quedó en >= 0.2.0-1 (actual: ${installed_synchub:-ausente})"
+  mal "dúo synchub no quedó en >= 0.2.1-1 (actual: ${installed_synchub:-ausente})"
 fi
 
 # 2b. Confirmar estructura declarativa de chezmoi y que no toca /etc/skel desde scripts.
