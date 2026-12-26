@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Habilita y arranca los watchers/timers del dúo shared_dir tras converger /z*.
+# storage-sha256: {{ include ".chezmoidata/storage.yaml" | sha256sum }}
+{{ template "haku-lib.sh" . }}
+
+path_prefix="$(haku_path_prefix)"
+
+monitored_dirs=(
+{{- range .storage.monitored_dirs }}
+  {{ . | quote }}
+{{- end }}
+)
+
+for rel in "${monitored_dirs[@]}"; do
+  target="${path_prefix}${rel}"
+  if [[ ! -d "$target" ]]; then
+    haku_die watchers "${target} no existe; shared_dir debe crearlo antes de habilitar los watchers"
+  fi
+done
+
+watcher_units=(
+{{- range .storage.watcher_units }}
+  {{ . | quote }}
+{{- end }}
+)
+
+haku_sudo_prime
+
+enable_watchers() {
+  local unit
+  for unit in "${watcher_units[@]}"; do
+    sudo systemctl enable --now "${unit}.service" "${unit}.timer"
+  done
+}
+
+haku_run watchers "${#watcher_units[@]} unidades activas (${watcher_units[*]})" enable_watchers

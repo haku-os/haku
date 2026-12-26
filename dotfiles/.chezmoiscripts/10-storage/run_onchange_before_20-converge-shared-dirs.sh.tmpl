@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Delega la creación y reparación de carpetas compartidas al dúo shared_dir.
+# duos-sha256: {{ include ".chezmoidata/duos.yaml" | sha256sum }}
+# storage-sha256: {{ include ".chezmoidata/storage.yaml" | sha256sum }}
+{{ template "haku-lib.sh" . }}
+
+system_root="$(haku_system_root)"
+opt_src_owner="${BUILD_USER:-${SUDO_USER:-${USER:-$(id -un)}}}"
+
+shared_dir_args=(--slice --no-monitoring --root "$system_root")
+if [[ -n "$opt_src_owner" && "$opt_src_owner" != root ]]; then
+  shared_dir_args+=(--owner "$opt_src_owner")
+fi
+
+haku_sudo_prime
+
+haku_run storage "shared_dir --slice (root=${system_root})" \
+  sudo shared_dir "${shared_dir_args[@]}"

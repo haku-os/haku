@@ -18,11 +18,13 @@ Esta nota dice qué queda en la PC si se corre el runbook de `haku` en la rama `
 
 ## Orden del runbook
 
-1. `dotfiles/dot_config/rclone/symlink_rclone.conf` deja `~/.config/rclone/rclone.conf` apuntando a `/etc/rclone/rclone.conf`.
-2. `dotfiles/run_after_10_install-duos.sh` instala `shared_dir` `>= 0.3.4` desde `haku-os/aur-shared_dir-arch` y `synchub` `>= 0.1.0-2` desde `haku-os/aur-synchub-arch`, si la versión instalada es menor.
-3. `dotfiles/run_after_20_apply-shared-dirs.sh` corre `sudo shared_dir --slice --no-monitoring` y crea `/etc/skel/.config/rclone/rclone.conf -> /etc/rclone/rclone.conf`.
-4. `dotfiles/run_after_25_enable-shared-dir-watchers.sh` exige que existan `/z`, `/z-drive`, `/z-home-repos`, `/zt`, `/z/android-projects` y `/opt/android-sdk`, y ejecuta `systemctl enable --now` sobre los seis servicios y timers de permisos.
-5. `dotfiles/run_after_30_enable-rclone-mount.sh` exige que exista `/z-drive/cloud`. Si rclone define `[gdrive]`, habilita y arranca `rclone-gdrive-mount.service`. Si no, la habilita sin arrancarla.
+Los datos del slice son declarativos en `dotfiles/.chezmoidata/` (`duos.yaml` y `storage.yaml`) y los scripts `run_onchange_` viven bajo `dotfiles/.chezmoiscripts/` compartiendo `dotfiles/.chezmoitemplates/haku-lib.sh`. Si los manifiestos no cambian, `chezmoi apply` termina sin re-ejecutarlos; cualquier cambio de versión o unidad dispara solo las fases afectadas.
+
+1. `dotfiles/.chezmoiscripts/00-duos/run_onchange_before_10-install-duos.sh.tmpl` instala o actualiza `shared_dir` (`>= 0.3.4` desde `haku-os/aur-shared_dir-arch`) y `synchub` (`>= 0.1.0-3` desde `haku-os/aur-synchub-arch`, que también deja `/etc/skel/.config/rclone/rclone.conf -> /etc/rclone/rclone.conf`).
+2. `dotfiles/.chezmoiscripts/10-storage/run_onchange_before_20-converge-shared-dirs.sh.tmpl` corre `sudo shared_dir --slice --no-monitoring` antes de aplicar dotfiles de usuario.
+3. `dotfiles/dot_config/rclone/symlink_rclone.conf` deja `~/.config/rclone/rclone.conf` apuntando a `/etc/rclone/rclone.conf`.
+4. `dotfiles/.chezmoiscripts/10-storage/run_onchange_after_25-enable-watchers.sh.tmpl` exige que existan las 6 rutas declaradas en `storage.yaml` y ejecuta `systemctl enable --now` sobre sus servicios y timers de permisos.
+5. `dotfiles/.chezmoiscripts/10-storage/run_onchange_after_30-enable-rclone-mount.sh.tmpl` exige que exista `/z-drive/cloud`. Si `/etc/rclone/rclone.conf` define `[gdrive]`, habilita y arranca `rclone-gdrive-mount.service`; si no, la habilita sin arrancarla.
 
 ## Carpetas que crea el slice
 
