@@ -5,7 +5,7 @@ Esta nota define la frontera entre paquetes de terceros y productos propios en `
 | Fuente | Dueño | Qué declara | Cuándo corre |
 | --- | --- | --- | --- |
 | `dotfiles/.chezmoidata/packages.json` | Terceros (repos oficiales, `[omarchy]`, `[omarchy-personal]` y AUR) | Listas `packages.official`, `packages.personal` y `packages.aur` | `00-base/run_onchange_before_05-install-packages.sh.tmpl` |
-| `dotfiles/.chezmoidata/duos.yaml` | Productos propios (`haku-os`) | Paquetes `aur-*-arch`, versión mínima y rama | `00-duos/run_onchange_before_10-install-duos.sh.tmpl` |
+| `dotfiles/.chezmoidata/duos.yaml` | Productos propios (`haku-os`) | Paquetes `aur-*-arch`, versión mínima y rama (`shared_dir`, `synchub`, `google-dev`, `forkhub`, `workstation-converge`, `aur-secrets`) | `00-duos/run_onchange_before_10-install-duos.sh.tmpl` |
 
 ## Orden de ejecución
 
