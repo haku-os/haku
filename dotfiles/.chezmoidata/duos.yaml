@@ -14,6 +14,14 @@ duos:
     min_version: "0.1.1-1"
     repo: "https://github.com/haku-os/aur-google-dev-arch.git"
     branch: "main"
+  - name: forkhub
+    min_version: "0.1.0-1"
+    repo: "https://github.com/haku-os/aur-forkhub-arch.git"
+    branch: "main"
+  - name: workstation-converge
+    min_version: "0.1.0-1"
+    repo: "https://github.com/haku-os/aur-workstation-converge-arch.git"
+    branch: "main"
   - name: aur-secrets
     min_version: "0.1.0-1"
     repo: "https://github.com/haku-os/aur-secrets-arch.git"

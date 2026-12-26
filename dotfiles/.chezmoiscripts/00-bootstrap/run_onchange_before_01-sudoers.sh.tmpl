@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# run_onchange_before_01-sudoers.sh.tmpl
+# Paso 0 de bootstrap: garantiza sudo sin contraseña ANTES de instalar paquetes
+# y dúos. Se dispara automáticamente si cambia workstation.yaml.
+# workstation.yaml hash: {{ include ".chezmoidata/workstation.yaml" | sha256sum }}
+# ==============================================================================
+set -euo pipefail
+
+if [[ $EUID -eq 0 ]]; then
+  SUDO_CMD=""
+else
+  SUDO_CMD="sudo"
+fi
+
+TARGET_ADMIN="{{ .workstation.admin_user }}"
+if [[ -z "$TARGET_ADMIN" ]]; then
+  if [[ -n "${SUDO_USER:-}" && "${SUDO_USER}" != "root" ]]; then
+    TARGET_ADMIN="${SUDO_USER}"
+  else
+    TARGET_ADMIN="$(id -un)"
+  fi
+fi
+
+DECLARED_USERS=(
+{{- range .workstation.users }}
+  {{ . | quote }}
+{{- end }}
+)
+
+write_sudo_rule() {
+  local target="$1"
+  local content="$2"
+  local tmp_file
+  tmp_file="$(mktemp)"
+  printf '%s\n' "$content" > "$tmp_file"
+
+  if $SUDO_CMD test -f "$target" && $SUDO_CMD cmp -s "$tmp_file" "$target"; then
+    rm -f "$tmp_file"
+    return 0
+  fi
+
+  $SUDO_CMD visudo -cf "$tmp_file" >/dev/null
+  $SUDO_CMD install -D -o root -g root -m 0440 "$tmp_file" "$target"
+  rm -f "$tmp_file"
+  echo "==> [chezmoi] [00-bootstrap] Regla sudoers actualizada: $target"
+}
+
+write_sudo_rule "/etc/sudoers.d/00-omarchy-wheel" "%wheel ALL=(ALL:ALL) ALL"
+
+ALL_USERS=("$TARGET_ADMIN" "${DECLARED_USERS[@]}")
+mapfile -t UNIQUE_USERS < <(printf '%s\n' "${ALL_USERS[@]}" | awk 'NF' | sort -u)
+
+for u in "${UNIQUE_USERS[@]}"; do
+  [[ "$u" == "root" ]] && continue
+  # En paso 0 solo se aplican reglas para cuentas ya existentes; las nuevas
+  # se crean y configuran en 01-core (workstation-converge --layer 01).
+  if id "$u" >/dev/null 2>&1; then
+    rule="$(printf '%s\n%s' "${u} ALL=(ALL) NOPASSWD: ALL" "Defaults:${u} verifypw = any")"
+    write_sudo_rule "/etc/sudoers.d/04_${u}" "$rule"
+    write_sudo_rule "/etc/sudoers.d/zz_04_${u}" "$rule"
+  fi
+done

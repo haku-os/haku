@@ -1,0 +1,11 @@
+workstation:
+  admin_user: ""         # vacío = usuario que invoca chezmoi
+  users:
+    - niri
+  disposable_users: []   # ej. [guest, sandbox]
+  sddm_wallpaper: ""     # ruta opcional a imagen fija portable
+  wallpapers_dir: /z/wallpaper-collection
+  wallpapers_repo: https://github.com/robert-flo/wallpaper-collection.git
+  background_urls:
+    - https://w.wallhaven.cc/full/5y/wallhaven-5y3571.jpg
+    - https://w.wallhaven.cc/full/rq/wallhaven-rq6yqm.jpg

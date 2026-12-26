@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# run_onchange_after_22-converge-wallpapers.sh.tmpl
+# Orquesta Capa 02 vía workstation-converge con parámetros de workstation.yaml.
+# workstation.yaml hash: {{ include ".chezmoidata/workstation.yaml" | sha256sum }}
+# ==============================================================================
+set -euo pipefail
+
+if ! command -v workstation-converge >/dev/null 2>&1; then
+  echo "==> [chezmoi] [02-wallpapers] AVISO: workstation-converge no está instalado aún; se omite Capa 02." >&2
+  exit 0
+fi
+
+ADMIN_USER="{{ .workstation.admin_user }}"
+if [[ -z "$ADMIN_USER" ]]; then
+  if [[ -n "${SUDO_USER:-}" && "${SUDO_USER}" != "root" ]]; then
+    ADMIN_USER="${SUDO_USER}"
+  else
+    ADMIN_USER="$(id -un)"
+  fi
+fi
+
+WALLPAPERS_DIR="{{ .workstation.wallpapers_dir }}"
+WALLPAPERS_REPO="{{ .workstation.wallpapers_repo }}"
+BACKGROUND_URLS="{{ join " " .workstation.background_urls }}"
+
+ARGS=(--layer 02 --admin-user "$ADMIN_USER")
+[[ -n "$WALLPAPERS_DIR" ]] && ARGS+=(--wallpapers-dir "$WALLPAPERS_DIR")
+[[ -n "$WALLPAPERS_REPO" ]] && ARGS+=(--wallpapers-repo "$WALLPAPERS_REPO")
+[[ -n "$BACKGROUND_URLS" ]] && ARGS+=(--background-urls "$BACKGROUND_URLS")
+
+echo "==> [chezmoi] [02-wallpapers] workstation-converge ${ARGS[*]}"
+if [[ $EUID -eq 0 ]]; then
+  workstation-converge "${ARGS[@]}"
+else
+  sudo workstation-converge "${ARGS[@]}"
+fi
