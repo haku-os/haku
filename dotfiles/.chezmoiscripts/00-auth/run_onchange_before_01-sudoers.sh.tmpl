@@ -43,7 +43,7 @@ write_sudo_rule() {
   $SUDO_CMD visudo -cf "$tmp_file" >/dev/null
   $SUDO_CMD install -D -o root -g root -m 0440 "$tmp_file" "$target"
   rm -f "$tmp_file"
-  echo "==> [chezmoi] [00-bootstrap] Regla sudoers actualizada: $target"
+  echo "==> [chezmoi] [00-auth] Regla sudoers actualizada: $target"
 }
 
 write_sudo_rule "/etc/sudoers.d/00-omarchy-wheel" "%wheel ALL=(ALL:ALL) ALL"
