@@ -30,3 +30,7 @@ duos:
     min_version: "0.1.0-1"
     repo: "https://github.com/haku-os/aur-vscode-config-arch.git"
     branch: "main"
+  - name: aur-yt-tools
+    min_version: "0.1.0-1"
+    repo: "https://github.com/haku-os/aur-yt-tools-arch.git"
+    branch: "main"
