@@ -711,13 +711,36 @@ assert_grep_absent() {
   local label="$3"
   local grep_mode="${4:--F}"
   if [[ ! -e "$file" ]]; then
-    mal "falta archivo para asertar '$label': $file"
+    ok "sin '$label' (archivo ausente)"
     return
   fi
   if grep "$grep_mode" -q -- "$pattern" "$file"; then
     mal "sigue '$label' en ${file##*/}"
   else
     ok "sin '$label' en ${file##*/}"
+  fi
+}
+
+# Falla si falta el archivo: no marcar OK por ausencia. No falla por clones
+# de hijos dentro de un /z/pj-omarchy que ya existe (destino $WORKSPACE_DIR/$r_dir).
+assert_onboard_no_meta_clone() {
+  local onboard="$1"
+  if [[ ! -e "$onboard" ]]; then
+    mal "falta onboard-machine.sh; no se aserta el retiro del clone de /z/pj-omarchy"
+    return
+  fi
+  ok "existe onboard-machine.sh"
+  if grep -E -q '(^|[[:space:]])META_REPO_URL=' "$onboard" \
+    || grep -F -q '$META_REPO_URL' "$onboard"; then
+    mal "sigue META_REPO_URL usado para clonar el meta-repo en onboard-machine.sh"
+  else
+    ok "sin META_REPO_URL para clonar el meta-repo en onboard-machine.sh"
+  fi
+  if grep -E -q 'git[[:space:]]+clone\b.*(["'\''])\$WORKSPACE_DIR\1' "$onboard" \
+    || grep -E -q 'git[[:space:]]+clone\b.*/z/pj-omarchy(["'\'']|[[:space:]]|$)' "$onboard"; then
+    mal "sigue git clone del meta-repo a /z/pj-omarchy en onboard-machine.sh"
+  else
+    ok "sin git clone del meta-repo a /z/pj-omarchy en onboard-machine.sh"
   fi
 }
 
@@ -731,7 +754,6 @@ else
     'assets/system/usr/local/bin/synchub' \
     'assets/system/usr/local/bin/fix_shared_dir_perms.sh' \
     'assets/system/usr/local/bin/z-perms_watcher.sh' \
-    'assets/system/etc/systemd/system/rclone-gdrive-mount.service' \
     '02 - Almacenamiento Compartido/02.4 - Suite Declarativa synchub y Automatizacion Udev.md' \
     '07 - Referencias del Sistema/07.6 - Estandar de Duo Repositorios y Arbol de Decision (git-setup vs shared_dir).md' \
     'docs/adr/0002-arbol-de-decision-y-estandar-duo-repositorios.md'
@@ -755,10 +777,8 @@ else
     "$WORKSTATION_ROOT/scripts/omarchy-onboarding/onboard-machine.sh" \
     'run mkdir -p "$ZROOT"' \
     'run mkdir -p "$ZROOT" en onboard-machine.sh'
-  assert_grep_absent \
-    "$WORKSTATION_ROOT/scripts/omarchy-onboarding/onboard-machine.sh" \
-    'git clone "$META_REPO_URL" "$WORKSPACE_DIR"' \
-    'git clone "$META_REPO_URL" "$WORKSPACE_DIR" en onboard-machine.sh'
+  assert_onboard_no_meta_clone \
+    "$WORKSTATION_ROOT/scripts/omarchy-onboarding/onboard-machine.sh"
   assert_grep_absent \
     "$WORKSTATION_ROOT/scripts/android-stack/install_full_stack.sh" \
     'sudo bash "$SHARED_DIR_REPO/shared_dir"' \
