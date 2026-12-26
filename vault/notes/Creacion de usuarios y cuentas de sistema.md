@@ -1,3 +1,9 @@
+---
+date: 2026-12-26
+tags: [haku, usuarios, workstation-converge]
+summary: Gestión parametrizada de usuarios con workstation-converge, cuentas sin skel y grupos completos.
+---
+
 # Creación de usuarios y cuentas de sistema
 
 Gestión parametrizada de usuarios mediante `workstation-converge --layer 01` y `lib/user-provisioning.sh` (`haku-os/aur-workstation-converge`).

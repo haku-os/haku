@@ -1,3 +1,9 @@
+---
+date: 2026-12-26
+tags: [haku, sudo, workstation-converge]
+summary: Configuración permanente e idempotente de sudo sin contraseña para las cuentas de workstation-converge.
+---
+
 # Sudo sin contraseña
 
 Configuración permanente e idempotente de `sudo` sin contraseña para las cuentas gestionadas por `workstation-converge` (`haku-os/aur-workstation-converge`).

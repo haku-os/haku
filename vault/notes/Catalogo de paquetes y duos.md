@@ -1,3 +1,9 @@
+---
+date: 2026-12-26
+tags: [haku, paquetes, duos, chezmoi]
+summary: Frontera entre paquetes de terceros y dúos propios en haku, y el orden en que chezmoi los instala.
+---
+
 # Catálogo de paquetes y dúos
 
 Esta nota define la frontera entre paquetes de terceros y productos propios en `haku`:

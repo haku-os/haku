@@ -1,3 +1,9 @@
+---
+date: 2026-12-26
+tags: [haku, secretos, age, workstation-converge]
+summary: Aprovisionamiento de secretos cifrados con age durante workstation-converge, sin guardar secretos en el paquete.
+---
+
 # Gestión de secretos y llaves cifradas (age)
 
 Aprovisionamiento seguro de secretos cifrados con `age` durante `workstation-converge --layer 01` (`haku-os/aur-workstation-converge`).

@@ -1,3 +1,9 @@
+---
+date: 2026-12-26
+tags: [haku, google-dev, android, duo]
+summary: Integración declarativa de la Suite Google Dev en haku mediante el dúo google-dev.
+---
+
 # Suite Google Dev
 
 Integración declarativa de la Suite Google Dev en `haku` mediante el dúo `haku-os/aur-google-dev` (`google-dev >= 0.1.0-1`).

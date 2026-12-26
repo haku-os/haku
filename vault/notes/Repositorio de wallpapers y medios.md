@@ -1,3 +1,9 @@
+---
+date: 2026-12-26
+tags: [haku, wallpapers, workstation-converge]
+summary: Gestión de fondos compartidos en /z/wallpaper-collection y fondos globales en /usr/share/backgrounds.
+---
+
 # Repositorio de wallpapers y medios
 
 Gestión centralizada de fondos compartidos en `/z/wallpaper-collection` y fondos globales en `/usr/share/backgrounds/` vía `workstation-converge --layer 02` (`haku-os/aur-workstation-converge`).

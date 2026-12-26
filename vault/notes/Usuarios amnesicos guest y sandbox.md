@@ -1,3 +1,9 @@
+---
+date: 2026-12-26
+tags: [haku, guest, sandbox, usuarios]
+summary: Aprovisionamiento de cuentas volátiles guest y sandbox con UIDs reservados fuera del rango secuencial.
+---
+
 # Usuarios amnésicos y desechables (guest y sandbox)
 
 Aprovisionamiento de cuentas volátiles con UIDs reservados fuera del rango secuencial `1000+` mediante `workstation-converge --layer 01 --disposable-users "guest sandbox"`.

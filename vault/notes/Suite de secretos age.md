@@ -1,7 +1,7 @@
 ---
 date: 2026-12-26
 tags: [haku, secretos, chezmoi, duo]
-summary: Cómo opera la suite de secretos age en haku: paquete del dúo, desbloqueo y límites públicos.
+summary: "Cómo opera la suite de secretos age en haku: paquete del dúo, desbloqueo y límites públicos."
 ---
 
 La suite de secretos vive en el dúo público `haku-os/aur-secrets` + `haku-os/aur-secrets-arch`. chezmoi instala el paquete y, cuando hay una frase o una terminal, corre `aur-secrets unlock`.

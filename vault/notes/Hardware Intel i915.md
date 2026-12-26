@@ -1,3 +1,9 @@
+---
+date: 2026-12-26
+tags: [haku, intel, i915, wayland]
+summary: Corrección de parpadeos en gráficas Intel integradas bajo compositores Wayland, con i915 y SAGV.
+---
+
 # Hardware Intel i915 (FIFO Underrun / SAGV)
 
 Corrección de parpadeos de pantalla en gráficas integradas Intel (por ejemplo Skylake / HD Graphics 530) bajo compositores Wayland como Niri o Hyprland, gestionada por `workstation-converge --layer 01` (`haku-os/aur-workstation-converge`).

@@ -1,3 +1,9 @@
+---
+date: 2026-12-26
+tags: [haku, btrfs, snapshots, onboarding]
+summary: Referencia de snapshots Btrfs, política de dúos Arch y onboarding de máquinas padre e hija.
+---
+
 # Snapshots Btrfs y política de repositorios Arch
 
 Referencia rápida consolidada al migrar Capa 01 a `haku`:
