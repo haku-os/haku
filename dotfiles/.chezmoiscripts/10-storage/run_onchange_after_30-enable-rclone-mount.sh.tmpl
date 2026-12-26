@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Habilita y arranca el montaje rclone cuando /z-drive/cloud ya existe.
+# Si rclone.conf todavía no define el remoto, habilita la unidad sin arrancarla.
+# storage-sha256: {{ include ".chezmoidata/storage.yaml" | sha256sum }}
+{{ template "haku-lib.sh" . }}
+
+path_prefix="$(haku_path_prefix)"
+
+cloud_rel={{ .storage.rclone_mount.cloud_dir | quote }}
+config_rel={{ .storage.rclone_mount.config_file | quote }}
+remote_section={{ .storage.rclone_mount.remote_section | quote }}
+mount_unit={{ .storage.rclone_mount.unit | quote }}
+
+cloud_dir="${path_prefix}${cloud_rel}"
+if [[ ! -d "$cloud_dir" ]]; then
+  haku_die rclone "${cloud_dir} no existe; shared_dir debe crearlo antes de arrancar ${mount_unit}"
+fi
+
+haku_sudo_prime
+
+rclone_conf="${path_prefix}${config_rel}"
+if sudo test -r "$rclone_conf" && sudo grep -Eq "^[[:space:]]*\[${remote_section}\][[:space:]]*$" "$rclone_conf"; then
+  haku_run rclone "${mount_unit} habilitado y activo" \
+    sudo systemctl enable --now "$mount_unit"
+else
+  haku_run rclone "${mount_unit} habilitado" \
+    sudo systemctl enable "$mount_unit"
+  haku_warn rclone "${rclone_conf} sin [${remote_section}]; unidad sin arrancar hasta configurar el remoto"
+fi
