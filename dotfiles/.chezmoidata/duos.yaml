@@ -10,3 +10,7 @@ duos:
     min_version: "0.2.1-1"
     repo: "https://github.com/haku-os/aur-synchub-arch.git"
     branch: "main"
+  - name: google-dev
+    min_version: "0.1.0-1"
+    repo: "https://github.com/haku-os/aur-google-dev-arch.git"
+    branch: "main"

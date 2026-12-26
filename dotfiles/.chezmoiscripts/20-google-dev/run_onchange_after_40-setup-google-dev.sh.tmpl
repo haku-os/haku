@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Ejecuta la configuración del sistema de la Suite Google Dev vía el dúo google-dev.
+# google-dev-sha256: {{ include ".chezmoidata/google-dev.yaml" | sha256sum }}
+{{ template "haku-lib.sh" . }}
+
+main() {
+  local root
+  root="$(haku_system_root)"
+
+  if ! command -v google-dev-setup >/dev/null 2>&1; then
+    haku_warn google-dev "google-dev-setup no está instalado; se omite configuración"
+    return 0
+  fi
+
+  local -a args=()
+  if [[ "$root" != "/" ]]; then
+    args+=(--root "$root")
+  fi
+
+  if [[ "$root" == "/" ]]; then
+    haku_sudo_prime
+    haku_run google-dev "google-dev-setup (root=/)" google-dev-setup "${args[@]}"
+  else
+    haku_run google-dev "google-dev-setup (root=${root})" google-dev-setup "${args[@]}"
+  fi
+}
+
+main "$@"
