@@ -17,7 +17,7 @@ En `haku`, `chezmoi` (con raíz en `dotfiles/`) instala los dos dúos de paquete
 
 ## Dúos instalados por chezmoi
 
-1. **Dúo de carpetas compartidas (`shared_dir` ≥ `v0.3.2`):**
+1. **Dúo de carpetas compartidas (`shared_dir` ≥ `v0.3.3`):**
    - Producto: [haku-os/aur-shared_dir](https://github.com/haku-os/aur-shared_dir)
    - Paquete Arch: [haku-os/aur-shared_dir-arch](https://github.com/haku-os/aur-shared_dir-arch) (rama `master`)
    - Instala `/usr/bin/shared_dir`, `/usr/bin/fix_shared_dir_perms.sh`, los watchers `*-perms_watcher.sh` y las unidades `*-perms.service` / `*-perms.timer`.
@@ -31,15 +31,15 @@ En `haku`, `chezmoi` (con raíz en `dotfiles/`) instala los dos dúos de paquete
 
 ```mermaid
 flowchart LR
-  A["dot_config/rclone/symlink_rclone.conf"] --> B["10: Instalar shared_dir v0.3.2 y synchub"]
+  A["dot_config/rclone/symlink_rclone.conf"] --> B["10: Instalar shared_dir v0.3.3 y synchub"]
   B --> C["20: shared_dir --slice --no-monitoring + /etc/skel rclone.conf"]
   C --> D["25: Habilitar y arrancar watchers y timers del dúo"]
   D --> E["30: Verificar /z-drive/cloud y habilitar rclone-gdrive-mount.service"]
 ```
 
 - `dotfiles/dot_config/rclone/symlink_rclone.conf` deja `~/.config/rclone/rclone.conf` apuntando a `/etc/rclone/rclone.conf`.
-- `dotfiles/run_after_10_install-duos.sh` instala o actualiza `shared_dir` a `>= 0.3.2` desde `haku-os/aur-shared_dir-arch` e instala `synchub` desde `haku-os/aur-synchub-arch`.
-- `dotfiles/run_after_20_apply-shared-dirs.sh` ejecuta `shared_dir --slice --no-monitoring` (crea y repara las 31 rutas del slice y repara carpetas existentes de terceros) y crea `/etc/skel/.config/rclone/rclone.conf -> /etc/rclone/rclone.conf`.
+- `dotfiles/run_after_10_install-duos.sh` instala o actualiza `shared_dir` a `>= 0.3.3` desde `haku-os/aur-shared_dir-arch` e instala `synchub` desde `haku-os/aur-synchub-arch`.
+- `dotfiles/run_after_20_apply-shared-dirs.sh` ejecuta `shared_dir --slice --no-monitoring` (crea y repara las 31 rutas del slice, clona los repos del slice y entrega enlaces, wrappers, variables de Android, `safe.directory` y la papelera XDG) y crea `/etc/skel/.config/rclone/rclone.conf -> /etc/rclone/rclone.conf`.
 - `dotfiles/run_after_25_enable-shared-dir-watchers.sh` comprueba que las raíces vigiladas existan y ejecuta `systemctl enable --now` sobre cada `*-perms.service` y `*-perms.timer` del dúo.
 - `dotfiles/run_after_30_enable-rclone-mount.sh` comprueba que `/z-drive/cloud` exista antes de ejecutar `systemctl enable --now rclone-gdrive-mount.service`.
 

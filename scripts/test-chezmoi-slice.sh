@@ -16,14 +16,113 @@ done
 
 tmp_dir="$(mktemp -d)"
 mount_active=false
+host_backup="$tmp_dir/host-backup"
+
+host_wrapper_names=(nvim rvim cvim 2kvim craftvim)
+host_android_files=(
+  /etc/environment.d/10-android.conf
+  /etc/profile.d/android.sh
+  /etc/fish/conf.d/android.fish
+)
+host_skel_links=(
+  /etc/skel/_boveda
+  /etc/skel/Cloud
+  /etc/skel/Idalia
+  /etc/skel/Uploads-Gracie
+  /etc/skel/Vaughan
+  /etc/skel/Work/tries
+  /etc/skel/Android/Sdk
+  /etc/skel/.local/share/clavis/wallpapers/video
+  /etc/skel/Pictures/Wallpapers/collection
+  /etc/skel/Pictures/Wallpapers/video
+  /etc/skel/.config/noctalia/wallpapers
+)
+
+snapshot_host_delivery() {
+  local path dest
+  mkdir -p "$host_backup/usr-local-bin" "$host_backup/android" "$host_backup/skel"
+  : > "$host_backup/created-paths"
+
+  for name in "${host_wrapper_names[@]}"; do
+    path="/usr/local/bin/$name"
+    if [[ -e $path || -L $path ]]; then
+      sudo cp -a "$path" "$host_backup/usr-local-bin/$name"
+    else
+      printf '%s\n' "$path" >> "$host_backup/created-paths"
+    fi
+  done
+
+  local i=0
+  for path in "${host_android_files[@]}"; do
+    i=$((i + 1))
+    dest="$host_backup/android/$i"
+    if [[ -e $path || -L $path ]]; then
+      sudo cp -a "$path" "$dest"
+      printf '%s\n' "$path" > "$dest.path"
+    else
+      printf '%s\n' "$path" >> "$host_backup/created-paths"
+    fi
+  done
+
+  for path in "${host_skel_links[@]}"; do
+    dest="$host_backup/skel/$(printf '%s' "$path" | tr '/' '_')"
+    if [[ -e $path || -L $path ]]; then
+      sudo mkdir -p "$(dirname "$dest")"
+      sudo cp -a "$path" "$dest"
+      printf '%s\n' "$path" | sudo tee "$dest.path" >/dev/null
+    else
+      printf '%s\n' "$path" >> "$host_backup/created-paths"
+    fi
+  done
+}
+
+restore_host_delivery() {
+  local path dest
+  [[ -d $host_backup ]] || return 0
+
+  if [[ -f $host_backup/created-paths ]]; then
+    while IFS= read -r path; do
+      [[ -n $path ]] || continue
+      sudo rm -f "$path"
+    done < "$host_backup/created-paths"
+  fi
+
+  for name in "${host_wrapper_names[@]}"; do
+    dest="$host_backup/usr-local-bin/$name"
+    if [[ -e $dest || -L $dest ]]; then
+      sudo mkdir -p /usr/local/bin
+      sudo cp -a "$dest" "/usr/local/bin/$name"
+    fi
+  done
+
+  local i=0
+  for path in "${host_android_files[@]}"; do
+    i=$((i + 1))
+    dest="$host_backup/android/$i"
+    if [[ -e $dest || -L $dest ]]; then
+      sudo mkdir -p "$(dirname "$path")"
+      sudo cp -a "$dest" "$path"
+    fi
+  done
+
+  for path in "${host_skel_links[@]}"; do
+    dest="$host_backup/skel/$(printf '%s' "$path" | tr '/' '_')"
+    if [[ -e $dest || -L $dest ]]; then
+      sudo mkdir -p "$(dirname "$path")"
+      sudo cp -a "$dest" "$path"
+    fi
+  done
+}
 
 cleanup() {
   if [[ $mount_active == true ]]; then
     sudo umount "$sandbox_root/z-drive/cloud" 2>/dev/null || true
   fi
+  restore_host_delivery
   sudo rm -rf "$tmp_dir" 2>/dev/null || rm -rf "$tmp_dir"
 }
 trap cleanup EXIT
+snapshot_host_delivery
 
 sandbox_root="$tmp_dir/root"
 sandbox_home="$tmp_dir/home/tester"
@@ -42,8 +141,8 @@ mkdir -p \
   "$sandbox_log" \
   "$mount_backing"
 
-# Estado inicial del sandbox: shared_dir en v0.3.0 (desactualizado) y synchub ausente.
-printf 'shared_dir 0.3.0-1\n' > "$sandbox_db/installed"
+# Estado inicial del sandbox: shared_dir en v0.3.2 (ya no basta) y synchub ausente.
+printf 'shared_dir 0.3.2-1\n' > "$sandbox_db/installed"
 
 # Wrappers del sandbox para aislar pacman, makepkg, systemctl y sudo del host.
 cat > "$sandbox_bin/pacman" <<EOF
@@ -126,7 +225,11 @@ case "\${1:-}" in
     ;;
   shared_dir)
     shift
-    exec /usr/bin/sudo -- "$sandbox_root/opt/shared_dir/shared_dir" "\$@"
+    exec /usr/bin/sudo -- env \
+      PATH="$sandbox_bin:/usr/bin:/bin" \
+      GIT_CONFIG_SYSTEM="$sandbox_db/gitconfig" \
+      HOME="$sandbox_home" \
+      "$sandbox_root/opt/shared_dir/shared_dir" "\$@"
     ;;
   *)
     exec /usr/bin/sudo "\$@"
@@ -134,7 +237,81 @@ case "\${1:-}" in
 esac
 EOF
 
-chmod +x "$sandbox_bin/pacman" "$sandbox_bin/makepkg" "$sandbox_bin/systemctl" "$sandbox_bin/sudo"
+cat > "$sandbox_bin/getent" <<EOF
+#!/usr/bin/env bash
+set -Eeuo pipefail
+if [[ \${1:-} == group && \${2:-} == wheel ]]; then
+  printf 'wheel:x:10:tester\\n'
+  exit 0
+fi
+if [[ \${1:-} == passwd && \${2:-} == tester ]]; then
+  printf 'tester:x:1000:1000:Tester:%s:/bin/bash\\n' "$sandbox_home"
+  exit 0
+fi
+exec /usr/bin/getent "\$@"
+EOF
+
+cat > "$sandbox_bin/git" <<EOF
+#!/usr/bin/env bash
+set -Eeuo pipefail
+printf 'git %s\\n' "\$*" >> "$sandbox_log/git.log"
+
+for arg in "\$@"; do
+  case "\$arg" in
+    *aur-shared_dir-arch*|*aur-synchub-arch*)
+      exec /usr/bin/git "\$@"
+      ;;
+  esac
+done
+
+workdir=""
+if [[ \${1:-} == -C ]]; then
+  workdir="\$2"
+  shift 2
+fi
+
+if [[ \${1:-} == clone ]]; then
+  dest="\${*: -1}"
+  url=""
+  for arg in "\$@"; do
+    case \$arg in
+      https://*|git@*|ssh://*) url=\$arg ;;
+    esac
+  done
+  mkdir -p "\$dest/.git"
+  printf '%s\\n' "\$url" > "\$dest/.git/remote-url"
+  exit 0
+fi
+
+if [[ \${1:-} == config ]]; then
+  rewritten=()
+  shift
+  for arg in "\$@"; do
+    if [[ \$arg == --system ]]; then
+      rewritten+=(--file "$sandbox_db/gitconfig")
+    else
+      rewritten+=("\$arg")
+    fi
+  done
+  mkdir -p "$(dirname "$sandbox_db/gitconfig")"
+  touch "$sandbox_db/gitconfig"
+  exec /usr/bin/git config "\${rewritten[@]}"
+fi
+
+if [[ \${1:-} == remote ]]; then
+  exit 0
+fi
+
+if [[ -n \$workdir ]]; then
+  exec /usr/bin/git -C "\$workdir" "\$@"
+fi
+exec /usr/bin/git "\$@"
+EOF
+
+: > "$sandbox_log/git.log"
+touch "$sandbox_db/gitconfig"
+
+chmod +x "$sandbox_bin/pacman" "$sandbox_bin/makepkg" "$sandbox_bin/systemctl" "$sandbox_bin/sudo" "$sandbox_bin/getent" "$sandbox_bin/git"
 
 # Sembrar estado previo con permisos rotos, carpetas existentes y exclusiones.
 sudo mkdir -p \
@@ -223,15 +400,15 @@ else
   mal "chezmoi apply falló"
 fi
 
-# 2. Confirmar instalación de los dos dúos (shared_dir >= v0.3.2 y synchub).
+# 2. Confirmar instalación de los dos dúos (shared_dir >= v0.3.3 y synchub).
 installed_shared_dir="$("$sandbox_bin/pacman" -Q shared_dir 2>/dev/null || true)"
 installed_shared_dir_ver="$(awk '{print $2}' <<<"$installed_shared_dir")"
 if [[ -n "$installed_shared_dir_ver" ]] \
-  && [[ "$(vercmp "$installed_shared_dir_ver" "0.3.2")" -ge 0 ]] \
+  && [[ "$(vercmp "$installed_shared_dir_ver" "0.3.3")" -ge 0 ]] \
   && [[ -x "$sandbox_root/usr/bin/shared_dir" ]]; then
-  ok "dúo shared_dir instalado en >= v0.3.2 ($installed_shared_dir)"
+  ok "dúo shared_dir instalado en >= v0.3.3 ($installed_shared_dir)"
 else
-  mal "dúo shared_dir no quedó en >= v0.3.2 (actual: ${installed_shared_dir:-ausente})"
+  mal "dúo shared_dir no quedó en >= v0.3.3 (actual: ${installed_shared_dir:-ausente})"
 fi
 
 installed_synchub="$("$sandbox_bin/pacman" -Q synchub 2>/dev/null || true)"
@@ -398,7 +575,112 @@ else
   mal "no se pudo probar punto de montaje porque /z-drive/cloud no existe"
 fi
 
-# 9. Confirmar que la documentación del slice nombra los repos nuevos de shared_dir.
+# 9. Confirmar clones del slice y entrega de enlaces, wrappers, Android,
+# safe.directory y papelera XDG (shared_dir >= 0.3.3).
+declare -A slice_clone_remotes=(
+  [/z/rf-dotfiles]=https://github.com/robert-flo/rf-dotfiles.git
+  [/z/wallpaper-collection]=https://github.com/robert-flo/wallpaper-collection.git
+  [/z/pj-omarchy]=https://github.com/robert-flo/pj-omarchy.git
+  [/z/nyxuri]=https://github.com/robert-flo/PJ-NIRI-fo-nyxuri.git
+  [/z/nyxuri-upstream]=https://github.com/ech678/Nyxuri.git
+  [/z/nvims/rvim]=https://github.com/robert-flo/rvim.git
+  [/z/nvims/dotfiles-craftzdog]=https://github.com/robert-flo/dotfiles-craftzdog.git
+  [/z/nvims/nvim2k]=https://github.com/2KAbhishek/nvim2k.git
+)
+for rel in "${!slice_clone_remotes[@]}"; do
+  dest="$sandbox_root$rel"
+  remote_file="$dest/.git/remote-url"
+  if [[ -d "$dest/.git" ]] \
+    && grep -Fq "${slice_clone_remotes[$rel]}" "$sandbox_log/git.log" \
+    && [[ -f $remote_file && "$(cat "$remote_file")" == "${slice_clone_remotes[$rel]}" ]]; then
+    ok "clon del slice $rel"
+  else
+    mal "falta clon del slice $rel desde ${slice_clone_remotes[$rel]}"
+  fi
+done
+if grep -Fq 'clone -b personal https://github.com/robert-flo/PJ-NIRI-fo-nyxuri.git' "$sandbox_log/git.log" \
+  && grep -Fq 'clone -b personal https://github.com/robert-flo/dotfiles-craftzdog.git' "$sandbox_log/git.log"; then
+  ok "clones del slice usaron ramas personal en nyxuri y craftzdog"
+else
+  mal "el slice no clonó las ramas personal de nyxuri y craftzdog"
+fi
+
+assert_home_and_skel_link() {
+  local rel="$1"
+  local target="$2"
+  local label="$3"
+  assert_symlink "$sandbox_home/$rel" "$target" "~/$label"
+  assert_symlink "/etc/skel/$rel" "$target" "/etc/skel/$label"
+}
+
+assert_home_and_skel_link "_boveda" "$sandbox_root/z-drive/boveda" "_boveda"
+assert_home_and_skel_link "Cloud" "$sandbox_root/z-drive/cloud" "Cloud"
+assert_home_and_skel_link "Idalia" "$sandbox_root/z-drive/idalia" "Idalia"
+assert_home_and_skel_link "Uploads-Gracie" "$sandbox_root/z-drive/uploads-gracie" "Uploads-Gracie"
+assert_home_and_skel_link "Vaughan" "$sandbox_root/z-drive/vaughan" "Vaughan"
+assert_home_and_skel_link "Work/tries" "$sandbox_root/z-drive/tries" "Work/tries"
+assert_home_and_skel_link "Android/Sdk" "$sandbox_root/opt/android-sdk" "Android/Sdk"
+assert_home_and_skel_link ".local/share/clavis/wallpapers/video" \
+  "$sandbox_root/z/wallpaper-collection/video" "clavis wallpapers/video"
+assert_home_and_skel_link "Pictures/Wallpapers/collection" \
+  "$sandbox_root/z/wallpaper-collection" "Pictures/Wallpapers/collection"
+assert_home_and_skel_link "Pictures/Wallpapers/video" \
+  "$sandbox_root/z/wallpaper-collection/video" "Pictures/Wallpapers/video"
+assert_home_and_skel_link ".config/noctalia/wallpapers" \
+  "$sandbox_root/z/wallpaper-collection" "noctalia/wallpapers"
+assert_symlink "$sandbox_root/z/fo-omarchy" "$sandbox_root/z/pj-omarchy/fo-omarchy" "/z/fo-omarchy"
+assert_symlink "$sandbox_root/z/fork-docs" "$sandbox_root/z/pj-omarchy/rf-fork-docs" "/z/fork-docs"
+assert_symlink "$sandbox_root/z/nvims/nvim" "$sandbox_root/z/nvims/rvim" "/z/nvims/nvim"
+assert_symlink "$sandbox_root/z/nvims/2kvim" "$sandbox_root/z/nvims/nvim2k" "/z/nvims/2kvim"
+assert_symlink "$sandbox_root/z/nvims/cvim" \
+  "$sandbox_root/z/nvims/dotfiles-craftzdog/dot_config/nvim" "/z/nvims/cvim"
+
+for wrapper in nvim rvim cvim 2kvim craftvim; do
+  if [[ -x /usr/local/bin/$wrapper ]] \
+    && grep -Fq 'XDG_CONFIG_DIRS="/z/nvims:' "/usr/local/bin/$wrapper"; then
+    ok "wrapper $wrapper entregado"
+  else
+    mal "falta wrapper $wrapper con XDG_CONFIG_DIRS=/z/nvims"
+  fi
+done
+
+if [[ -f /etc/environment.d/10-android.conf ]] \
+  && grep -Fq 'ANDROID_HOME=/opt/android-sdk' /etc/environment.d/10-android.conf \
+  && grep -Fq 'ANDROID_PROJECTS_DIR=/z/android-projects' /etc/environment.d/10-android.conf \
+  && [[ -f /etc/profile.d/android.sh ]] \
+  && grep -Fq 'ANDROID_HOME="/opt/android-sdk"' /etc/profile.d/android.sh \
+  && grep -Fq 'ANDROID_PROJECTS_DIR="/z/android-projects"' /etc/profile.d/android.sh \
+  && [[ -f /etc/fish/conf.d/android.fish ]] \
+  && grep -Fq 'ANDROID_HOME' /etc/fish/conf.d/android.fish \
+  && grep -Fq 'ANDROID_PROJECTS_DIR' /etc/fish/conf.d/android.fish; then
+  ok "variables de Android entregadas"
+else
+  mal "faltan variables de Android en environment.d/profile.d/fish"
+fi
+
+gitconfig="$sandbox_db/gitconfig"
+safe_dirs="$(/usr/bin/git config --file "$gitconfig" --get-all safe.directory 2>/dev/null || true)"
+for safe_path in /z '/z/*' /z-drive '/z-drive/*' /zt '/zt/*' \
+  /z-home-repos '/z-home-repos/*' /opt/android-sdk '/opt/android-sdk/*' \
+  /z/android-projects '/z/android-projects/*' /opt/src '/opt/src/*'; do
+  if grep -Fxq "$sandbox_root$safe_path" <<<"$safe_dirs"; then
+    ok "safe.directory $safe_path"
+  else
+    mal "falta git safe.directory para $safe_path"
+  fi
+done
+
+for trash_root in /z /z-drive /zt /z-home-repos /opt/android-sdk /z/android-projects; do
+  trash_dir="$sandbox_root$trash_root/.Trash"
+  trash_mode="$(stat -c '%a' "$trash_dir" 2>/dev/null || true)"
+  if [[ -d $trash_dir && ( $trash_mode == *770 || $trash_mode == 1777 || $trash_mode == 3770 ) ]]; then
+    ok "papelera XDG $trash_root/.Trash ($trash_mode)"
+  else
+    mal "falta papelera XDG en $trash_root/.Trash (modo ${trash_mode:-ausente})"
+  fi
+done
+
+# 10. Confirmar que la documentación del slice nombra los repos nuevos de shared_dir.
 if grep -rnq 'haku-os/aur-shared_dir-arch' "$REPO_ROOT/vault/notes" "$REPO_ROOT/docs" 2>/dev/null \
   && grep -rnq 'haku-os/aur-shared_dir\b' "$REPO_ROOT/vault/notes" "$REPO_ROOT/docs" 2>/dev/null; then
   ok "documentación nombra haku-os/aur-shared_dir y haku-os/aur-shared_dir-arch"

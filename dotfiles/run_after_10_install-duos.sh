@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Instala los dos dúos de Arch Linux desde sus repositorios -arch:
-#   - shared_dir (>= 0.3.2) desde haku-os/aur-shared_dir-arch (master)
+#   - shared_dir (>= 0.3.3) desde haku-os/aur-shared_dir-arch (master)
 #   - synchub desde haku-os/aur-synchub-arch (main)
 set -Eeuo pipefail
 
-SHARED_DIR_MIN_VER="0.3.2"
+SHARED_DIR_MIN_VER="0.3.3"
 SHARED_DIR_ARCH_REPO="https://github.com/haku-os/aur-shared_dir-arch.git"
 SHARED_DIR_ARCH_BRANCH="master"
 
