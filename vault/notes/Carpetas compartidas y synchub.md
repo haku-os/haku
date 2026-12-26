@@ -1,129 +1,168 @@
 ---
 date: 2026-12-26
 tags: [haku, runbook, shared-dir, synchub, chezmoi, btrfs-gfs, udev]
-summary: Runbook canónico de carpetas compartidas y suite declarativa synchub (contrato único, dúos Arch, retención GFS, automatización udev y despliegue con chezmoi en haku).
+summary: Resultado de correr el runbook de haku: paquetes, carpetas creadas, clones, enlaces, wrappers, papelera y suite synchub.
 ---
 
-En `haku`, `chezmoi` (con raíz en `dotfiles/`) instala los dos dúos de paquetes de Arch Linux, aplica el contrato único de carpetas compartidas, habilita los watchers y timers del dúo de carpetas, y habilita el montaje de Google Drive una vez creada `/z-drive/cloud`.
+Esta nota dice qué queda en la PC si se corre el runbook de `haku` en la rama `migracion`. Chezmoi, con raíz en `dotfiles/`, instala los dos dúos, aplica las carpetas compartidas, habilita los watchers y habilita el montaje de Google Drive.
 
-## Contrato único de carpetas compartidas
+## Contrato de las carpetas
 
-- **Dueño y grupo:** `root:wheel`
-- **Modo:** `2770` (setgid, sin acceso para `others`; el modo `2775` no se usa)
-- **ACLs:** `g:wheel:rwx`, `m::rwx`, y ACL default `d:g:wheel:rwx`, `d:m::rwx`
-- **Excepción de dueño:** `/opt/src` conserva el dueño que compila (`BUILD_USER`, `SUDO_USER` o el usuario que invoca), grupo `wheel`, modo `2770` y las mismas ACLs.
-- **Puntos de montaje:** nunca se modifican (si `/z-drive/cloud` ya está montado, se omite).
-- **Exclusiones:** en `/z`, `.git` y `.atlas`; en `/z-drive`, `.git`, `.atlas`, `cloud` y `.sync-state`; en las demás raíces, `.git`.
-- **Papelera XDG:** el dúo crea `<raíz>/.Trash` (`3770` + ACLs) y las papeleras freedesktop por usuario `<punto-de-montaje>/.Trash-<uid>/{files,info}` (`0700`, dueño del usuario) para todos los miembros de `wheel`.
+- Dueño y grupo: `root:wheel`
+- Modo: `2770`. No se usa `2775`.
+- ACL: `g:wheel:rwx` y ACL default `d:g:wheel:rwx`
+- Excepción: `/opt/src` conserva el dueño que compila, grupo `wheel`, modo `2770`
+- Un punto de montaje ya montado no se modifica
+- La papelera compartida es `<raíz>/.Trash`, modo `3770`
+- La papelera por usuario es `<punto-de-montaje>/.Trash-<uid>/{files,info}`, modo `0700`, dueño de ese usuario, para cada miembro de `wheel`
 
-## Dúos instalados por chezmoi
+## Orden del runbook
 
-1. **Dúo de carpetas compartidas (`shared_dir` ≥ `0.3.4`):**
-   - Producto: [haku-os/aur-shared_dir](https://github.com/haku-os/aur-shared_dir)
-   - Paquete Arch: [haku-os/aur-shared_dir-arch](https://github.com/haku-os/aur-shared_dir-arch) (rama `master`)
-   - Instala `/usr/bin/shared_dir`, `/usr/bin/fix_shared_dir_perms.sh`, los watchers `*-perms_watcher.sh` y las unidades `*-perms.service` / `*-perms.timer`.
-   - Es el único creador y reparador de las 31 carpetas del slice, hace los clones del slice sin pisar clones existentes, y entrega enlaces (con propiedad de cada usuario en `$HOME` y en `/etc/skel`), wrappers de Neovim, variables de Android, `safe.directory` y papelera XDG.
-2. **Dúo de sincronización (`synchub` ≥ `0.1.0-2`):**
-   - Producto: [haku-os/aur-synchub](https://github.com/haku-os/aur-synchub)
-   - Paquete Arch: [haku-os/aur-synchub-arch](https://github.com/haku-os/aur-synchub-arch) (rama `main`)
-   - Instala `/usr/bin/synchub`, `/etc/synchub/targets.d/*.conf`, `/usr/lib/systemd/system/synchub@{.service,.timer}`, `/usr/lib/systemd/system/synchub-btrfs-attach.service`, `/usr/lib/udev/rules.d/99-almacen-btrfs.rules`, `/etc/rclone/{exclusiones-sync.txt,sync-idalia.conf,sync-uploads-gracie.conf}`, `/etc/environment.d/20-rclone.conf`, `/etc/profile.d/20-rclone.sh`, `/etc/fish/conf.d/rclone.fish`, `/etc/fuse.conf` (`user_allow_other`) y `/usr/lib/systemd/system/rclone-gdrive-mount.service`.
-   - Instalar el paquete no habilita unidades. Al ejecutar `synchub add <nombre>`, la carpeta nueva bajo `/z-drive/<nombre>` se crea con el contrato `root:wheel`, `2770` y ACLs `g:wheel:rwx` + default, y **no** crea enlaces en `/home/*` ni en `/etc/skel` (esos enlaces son responsabilidad exclusiva de `haku-os/aur-shared_dir`).
+1. `dotfiles/dot_config/rclone/symlink_rclone.conf` deja `~/.config/rclone/rclone.conf` apuntando a `/etc/rclone/rclone.conf`.
+2. `dotfiles/run_after_10_install-duos.sh` instala `shared_dir` `>= 0.3.4` desde `haku-os/aur-shared_dir-arch` y `synchub` `>= 0.1.0-2` desde `haku-os/aur-synchub-arch`, si la versión instalada es menor.
+3. `dotfiles/run_after_20_apply-shared-dirs.sh` corre `sudo shared_dir --slice --no-monitoring` y crea `/etc/skel/.config/rclone/rclone.conf -> /etc/rclone/rclone.conf`.
+4. `dotfiles/run_after_25_enable-shared-dir-watchers.sh` exige que existan `/z`, `/z-drive`, `/z-home-repos`, `/zt`, `/z/android-projects` y `/opt/android-sdk`, y ejecuta `systemctl enable --now` sobre los seis servicios y timers de permisos.
+5. `dotfiles/run_after_30_enable-rclone-mount.sh` exige que exista `/z-drive/cloud`. Si rclone define `[gdrive]`, habilita y arranca `rclone-gdrive-mount.service`. Si no, la habilita sin arrancarla.
 
-## Orden de ejecución en chezmoi
+## Carpetas que crea el slice
 
-```mermaid
-flowchart LR
-  A["dot_config/rclone/symlink_rclone.conf"] --> B["10: Instalar shared_dir >= 0.3.4 y synchub >= 0.1.0-2"]
-  B --> C["20: shared_dir --slice --no-monitoring + /etc/skel rclone.conf"]
-  C --> D["25: Habilitar y arrancar watchers y timers del dúo"]
-  D --> E["30: Verificar /z-drive/cloud y habilitar/arrancar rclone-gdrive-mount.service"]
-```
+`shared_dir --slice` crea estas 31 rutas si faltan, y les aplica el contrato si ya existen.
 
-- `dotfiles/dot_config/rclone/symlink_rclone.conf` deja `~/.config/rclone/rclone.conf` apuntando a `/etc/rclone/rclone.conf`.
-- `dotfiles/run_after_10_install-duos.sh` instala o actualiza `shared_dir` (`>= 0.3.4`) desde `haku-os/aur-shared_dir-arch` y `synchub` (`>= 0.1.0-2`) desde `haku-os/aur-synchub-arch`.
-- `dotfiles/run_after_20_apply-shared-dirs.sh` ejecuta `shared_dir --slice --no-monitoring` y crea `/etc/skel/.config/rclone/rclone.conf -> /etc/rclone/rclone.conf`.
-- `dotfiles/run_after_25_enable-shared-dir-watchers.sh` comprueba que las 6 raíces vigiladas existan y ejecuta `systemctl enable --now` sobre cada `*-perms.service` y `*-perms.timer`.
-- `dotfiles/run_after_30_enable-rclone-mount.sh` comprueba que `/z-drive/cloud` exista; si `/etc/rclone/rclone.conf` define `[gdrive]` ejecuta `systemctl enable --now rclone-gdrive-mount.service`, y en máquinas limpias sin `[gdrive]` habilita la unidad sin arrancarla hasta configurar el remoto.
+| Ruta | Por qué existe |
+| --- | --- |
+| `/z` | Raíz compartida de los usuarios de `wheel`. |
+| `/z/nvims` | Configuraciones compartidas de Neovim. |
+| `/z/wallpaper-collection` | Fondos y videos compartidos. |
+| `/z/wallpaper-collection/favorites` | La crea el slice dentro de la colección de wallpapers. |
+| `/z/android-projects` | Proyectos Android compartidos. |
+| `/opt/android-sdk` | SDK de Android compartido. |
+| `/z-home-repos` | Home Repos y raíz de trabajo de repositorios. |
+| `/z-home-repos/.bare` | Clones bare de `/z-home-repos`. |
+| `/z-home-repos/repos` | Worktrees de `/z-home-repos`. |
+| `/zt` | Zona efímera. No es para clones permanentes. |
+| `/zt/.tmp` | Temporal de esa zona. |
+| `/zt/subq-setup` | La crea el slice bajo `/zt`. |
+| `/zt/yt-downloads` | La crea el slice bajo `/zt`. |
+| `/z-drive` | Espacio colaborativo sincronizado. |
+| `/z-drive/tries` | Experimentos y proyectos de código. En el home se ve como `Work/tries`. |
+| `/z-drive/vaughan` | Recursos de Vaughan. |
+| `/z-drive/idalia` | Biblioteca multimedia de Idalia. |
+| `/z-drive/uploads-gracie` | Transferencias y subidas. |
+| `/z-drive/boveda` | Bóveda privada. En el home se ve como `_boveda`. |
+| `/z-drive/cloud` | Punto de montaje de Google Drive. En el home se ve como `Cloud`. |
+| `/z/pixel-art` | La crea el slice bajo `/z`. |
+| `/z/kaku-board` | La crea el slice bajo `/z`. |
+| `/z/kaku-board-sync` | La crea el slice bajo `/z`. |
+| `/z/vaults` | Vaults de documentación compartidos. |
+| `/z/appimages` | La crea el slice bajo `/z`. |
+| `/z/sincronizacion-backup` | Respaldos de la sincronización. |
+| `/z/haku-subq-setup` | La crea el slice bajo `/z`. |
+| `/z/repos` | Worktrees históricos. La topología vigente es `/z-home-repos/repos`. Se sigue creando. |
+| `/z/bare` | Bares históricos. La topología vigente es `/z-home-repos/.bare`. Se sigue creando. |
+| `/z/PJ-NIRI-rf-omarchy-workstation` | Copia compartida del vault de workstation. |
+| `/opt/src` | Fuentes de compilación. Dueño: quien compila. Grupo: `wheel`. |
 
----
+Si ya existen, también aplica el contrato, sin crearlas, a `/z/pj-omarchy`, `/z/wallpaper-collection/video_originals` y `/z-drive/.sync-state`.
 
-## Suite declarativa `synchub`, retención GFS y automatización udev
+## Clones
 
-`synchub` consolida la sincronización multiusuario en un motor declarativo gobernado por archivos de configuración en `/etc/synchub/targets.d/*.conf` y plantillas parametrizadas de systemd (`synchub@.service` y `synchub@.timer`).
+Si el destino no es un clon, lo clona. Si ya es un clon, lo deja.
 
-### Configuración declarativa (`targets.d/`)
+| Destino | Origen |
+| --- | --- |
+| `/z/rf-dotfiles` | `https://github.com/robert-flo/rf-dotfiles.git` |
+| `/z/wallpaper-collection` | `https://github.com/robert-flo/wallpaper-collection.git` |
+| `/z/pj-omarchy` | `https://github.com/robert-flo/pj-omarchy.git` |
+| `/z/nyxuri` | `https://github.com/robert-flo/PJ-NIRI-fo-nyxuri.git`, rama `personal` |
+| `/z/nyxuri-upstream` | `https://github.com/ech678/Nyxuri.git` |
+| `/z/nvims/rvim` | `https://github.com/robert-flo/rvim.git` |
+| `/z/nvims/dotfiles-craftzdog` | `https://github.com/robert-flo/dotfiles-craftzdog.git`, rama `personal` |
+| `/z/nvims/nvim2k` | `https://github.com/2KAbhishek/nvim2k.git` |
 
-Cada objetivo vive en `/etc/synchub/targets.d/<nombre>.conf`:
+## Enlaces
 
-```ini
-name="tries"
-description="Entorno de Código y Proyectos"
-local_path="/z-drive/tries"
-cloud_remote="gdrive:gracie"
-local_btrfs_dest="gracie"
-role="master"
-interval="30min"
-boot_delay="5min"
-enable_watcher=true
-watcher_debounce=300
-enable_shield=false
-empty_folder_shield=true
-enable_btrfs_snapshots=true
-btrfs_retention_policy="gfs"
-cloud_trash=true
-skip_symlinks=true
-```
+En el sistema:
 
-`synchub` invoca `rclone` con `--skip-links` para evitar ciclos de enlaces simbólicos contra la nube.
+| Enlace | Destino |
+| --- | --- |
+| `/z/fo-omarchy` | `/z/pj-omarchy/fo-omarchy` |
+| `/z/fork-docs` | `/z/pj-omarchy/rf-fork-docs` |
+| `/z/nvims/nvim` | `/z/nvims/rvim` |
+| `/z/nvims/2kvim` | `/z/nvims/nvim2k` |
+| `/z/nvims/cvim` | `/z/nvims/dotfiles-craftzdog/dot_config/nvim` |
 
-| Objetivo | Definición | Origen local | Destino remoto | Características clave |
+En cada home de un miembro de `wheel`, excepto `root`, y en `/etc/skel`:
+
+| Enlace | Destino |
+| --- | --- |
+| `_boveda` | `/z-drive/boveda` |
+| `Cloud` | `/z-drive/cloud` |
+| `Idalia` | `/z-drive/idalia` |
+| `Uploads-Gracie` | `/z-drive/uploads-gracie` |
+| `Vaughan` | `/z-drive/vaughan` |
+| `Work/tries` | `/z-drive/tries` |
+| `Android/Sdk` | `/opt/android-sdk` |
+| `.local/share/clavis/wallpapers/video` | `/z/wallpaper-collection/video` |
+| `Pictures/Wallpapers/collection` | `/z/wallpaper-collection` |
+| `Pictures/Wallpapers/video` | `/z/wallpaper-collection/video` |
+| `.config/noctalia/wallpapers` | `/z/wallpaper-collection` |
+
+Si el enlace ya existe, se reemplaza. En cada home, esos enlaces y sus carpetas padre quedan a nombre de ese usuario.
+
+Chezmoi deja además:
+
+| Enlace | Destino |
+| --- | --- |
+| `~/.config/rclone/rclone.conf` | `/etc/rclone/rclone.conf` |
+| `/etc/skel/.config/rclone/rclone.conf` | `/etc/rclone/rclone.conf` |
+
+## Wrappers, Android y Git
+
+Wrappers en `/usr/local/bin`:
+
+| Comando | Qué abre |
+| --- | --- |
+| `nvim` | Neovim con `NVIM_APPNAME=rvim` y `XDG_CONFIG_DIRS=/z/nvims` |
+| `rvim` | Neovim con `NVIM_APPNAME=rvim` |
+| `cvim` | Neovim con `NVIM_APPNAME=cvim` |
+| `craftvim` | Neovim con `NVIM_APPNAME=cvim` |
+| `2kvim` | Neovim con `NVIM_APPNAME=2kvim` |
+
+Variables de Android en `/etc/environment.d/10-android.conf`, `/etc/profile.d/android.sh` y `/etc/fish/conf.d/android.fish`:
+
+- `ANDROID_HOME=/opt/android-sdk`
+- `ANDROID_USER_HOME=$HOME/.android`
+- `ANDROID_PROJECTS_DIR=/z/android-projects`
+
+`safe.directory` del sistema, cada ruta y su `/*`: `/z`, `/z-drive`, `/zt`, `/z-home-repos`, `/opt/android-sdk`, `/z/android-projects`, `/opt/src`, `/z/pj-omarchy`, `/z/nvims`.
+
+Papelera `<raíz>/.Trash` en `/z`, `/z-drive`, `/zt`, `/z-home-repos`, `/opt/android-sdk` y `/z/android-projects`.
+
+## Suite `synchub`
+
+`synchub` sincroniza por objetivos declarativos en `/etc/synchub/targets.d/<nombre>.conf`, con `synchub@.service` y `synchub@.timer`.
+
+| Objetivo | Archivo | Origen local | Destino remoto | Qué hace |
 | --- | --- | --- | --- | --- |
-| **`tries`** | `tries.conf` | `/z-drive/tries` | `gdrive:gracie` + Btrfs | Snapshots CoW GFS, watcher continuo, delta guard. |
-| **`idalia`** | `idalia.conf` | `/z-drive/idalia` | `gdrive:Idalia` | Topología master/replica, empty-folder shield. |
-| **`uploads-gracie`** | `uploads-gracie.conf` | `/z-drive/uploads-gracie` | `gdrive:Uploads-Gracie` | Transferencias y subidas continuas. |
-| **`boveda`** | `boveda.conf` | `/z-drive/boveda` | `gdrive_boveda:` | Cifrado transparente AES-256 vía Rclone Crypt. |
-
-### CLI maestro `/usr/bin/synchub`
+| `tries` | `tries.conf` | `/z-drive/tries` | `gdrive:gracie` y Btrfs | Snapshots GFS y watcher. |
+| `idalia` | `idalia.conf` | `/z-drive/idalia` | `gdrive:Idalia` | Biblioteca multimedia. |
+| `uploads-gracie` | `uploads-gracie.conf` | `/z-drive/uploads-gracie` | `gdrive:Uploads-Gracie` | Subidas. |
+| `boveda` | `boveda.conf` | `/z-drive/boveda` | `gdrive_boveda:` | Bóveda cifrada AES-256. |
 
 ```bash
-# Estado global unificado
 synchub status
-
-# Sincronizar un objetivo o todos
 synchub sync tries
 synchub sync --all
-synchub sync idalia --pull       # Descarga segura desde la nube
-synchub sync --all --poweroff    # Sincroniza y apaga al concluir
-
-# Añadir un objetivo colaborativo (crea /z-drive/<nombre> con contrato compartido)
 synchub add proyectos
-
-# Retirar un objetivo (desactiva timer y borra su .conf)
 synchub remove proyectos
-
-# Poda manual de snapshots GFS
 synchub prune-snapshots gracie
 ```
 
-### Política de retención GFS (*Grandfather-Father-Son*)
+`synchub add` crea `/z-drive/<nombre>` con el contrato compartido y no enlaza homes ni `/etc/skel`.
 
-```text
-TIEMPO ->  [ Últimas 12h ] ---> [ Últimos 7d ] ---> [ Últimas 4 semanas ] ---> [ Últimos 3 meses ]
-                 |                    |                       |                         |
-RETENCIÓN   1 por hora           1 por día              1 por semana               1 por mes
-           (12 snapshots)       (7 snapshots)          (4 snapshots)              (3 snapshots)
-```
+La retención GFS guarda 1 snapshot por hora durante 12 horas, 1 por día durante 7 días, 1 por semana durante 4 semanas y 1 por mes durante 3 meses.
 
-- Cobertura de hasta 90 días con snapshots CoW en Btrfs (costo inicial cercano a cero) y poda automática tras cada sincronización local.
-
-### Automatización por hardware con `udev`
-
-1. **Regla udev (`/usr/lib/udev/rules.d/99-almacen-btrfs.rules`):**
-   ```udev
-   ACTION=="add|change", SUBSYSTEM=="block", ENV{ID_FS_LABEL}=="ALMACEN_BTRFS", TAG+="systemd"
-   ```
-2. **Servicio enlazado (`/usr/lib/systemd/system/synchub-btrfs-attach.service`):**
-   - Al montar el disco externo etiquetado `ALMACEN_BTRFS`, dispara `/usr/bin/synchub sync tries --local-only`, genera un snapshot CoW y actualiza el respaldo local en caliente.
+Si se conecta el disco `ALMACEN_BTRFS`, la regla `/usr/lib/udev/rules.d/99-almacen-btrfs.rules` dispara `synchub-btrfs-attach.service`, que corre `/usr/bin/synchub sync tries --local-only`.
 
 ## Verificación
 
