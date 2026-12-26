@@ -34,3 +34,7 @@ duos:
     min_version: "0.1.0-1"
     repo: "https://github.com/haku-os/aur-yt-tools-arch.git"
     branch: "main"
+  - name: rf-stack-update
+    min_version: "0.1.0-1"
+    repo: "https://github.com/haku-os/aur-stack-update-arch.git"
+    branch: "main"
