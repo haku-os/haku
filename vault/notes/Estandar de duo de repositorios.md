@@ -59,13 +59,13 @@ El detalle de cada carpeta, clon y enlace está en [[Carpetas compartidas y sync
 | Pieza | Repositorio | Para qué sirve |
 | --- | --- | --- |
 | Producto | [haku-os/aur-synchub](https://github.com/haku-os/aur-synchub) | Contiene el comando `synchub`, los objetivos declarativos, las unidades, la regla udev y la lógica de sincronización con rclone. |
-| Paquete | [haku-os/aur-synchub-arch](https://github.com/haku-os/aur-synchub-arch), rama `main` | Construye el paquete `synchub`. La versión empaquetada es `0.1.0-3`, fijada al commit `2b91de6` del producto (sin enlaces en homes ni `/etc/skel` desde `synchub add`) y entrega `/etc/skel/.config/rclone/rclone.conf -> /etc/rclone/rclone.conf` en `synchub.install`. |
+| Paquete | [haku-os/aur-synchub-arch](https://github.com/haku-os/aur-synchub-arch), rama `main` | Construye el paquete `synchub`. La versión empaquetada es `0.2.0-1` (release `v0.2.0`), con objetivo `vaughan`, `synchub all`, `synchub watch` (`synchub-watch@.service`), `status --json`, GitHub SSoT en `tries`, bootstrap híbrido Btrfs→Drive de 3 pasos y entrega de `/etc/skel/.config/rclone/rclone.conf` en `synchub.install`. |
 
 Qué instala el paquete `synchub` en la PC:
 
 - `/usr/bin/synchub`
-- `/etc/synchub/targets.d/boveda.conf`, `idalia.conf`, `tries.conf` y `uploads-gracie.conf`
-- `/usr/lib/systemd/system/synchub@.service` y `synchub@.timer`
+- `/etc/synchub/targets.d/boveda.conf`, `idalia.conf`, `tries.conf`, `uploads-gracie.conf` y `vaughan.conf`
+- `/usr/lib/systemd/system/synchub@.service`, `synchub@.timer` y `synchub-watch@.service`
 - `/usr/lib/systemd/system/synchub-btrfs-attach.service`
 - `/usr/lib/udev/rules.d/99-almacen-btrfs.rules`
 - `/etc/rclone/exclusiones-sync.txt`, `sync-idalia.conf` y `sync-uploads-gracie.conf`
@@ -82,10 +82,11 @@ Instalar el paquete no habilita esas unidades. Chezmoi las habilita después, y 
 
 `haku`, con `chezmoi` y raíz en `dotfiles/` (`.chezmoidata/*.yaml` + `.chezmoiscripts/` con `run_onchange_`), orquesta los dos paquetes y el dúo de carpetas:
 
-1. Instala o actualiza `shared_dir` (`>= 0.3.6` desde `aur-shared_dir-arch`) y `synchub` (`>= 0.1.0-3` desde `aur-synchub-arch`, que deja `/etc/skel/.config/rclone/rclone.conf`).
+1. Instala o actualiza `shared_dir` (`>= 0.3.6` desde `aur-shared_dir-arch`) y `synchub` (`>= 0.2.0-1` desde `aur-synchub-arch`, que deja `/etc/skel/.config/rclone/rclone.conf`).
 2. Corre `sudo shared_dir --slice --no-monitoring`.
 3. Deja `~/.config/rclone/rclone.conf` apuntando a `/etc/rclone/rclone.conf`.
 4. Habilita y arranca los watchers de permisos, después de que existan las seis raíces vigiladas.
 5. Habilita el montaje de Google Drive si existe `/z-drive/cloud`. Lo arranca solo si `/etc/rclone/rclone.conf` define `[gdrive]`.
+6. Habilita los 5 timers `synchub@*.timer`, `synchub-watch@tries.service` y `synchub-btrfs-attach.service` desde `dotfiles/.chezmoidata/synchub.yaml` (los arranca solo si `/etc/rclone/rclone.conf` define `[gdrive]`).
 
 El resultado carpeta por carpeta está en [[Carpetas compartidas y synchub]].
