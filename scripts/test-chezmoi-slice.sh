@@ -18,113 +18,16 @@ done
 
 tmp_dir="$(mktemp -d)"
 mount_active=false
-host_backup="$tmp_dir/host-backup"
 
-host_wrapper_names=(nvim rvim cvim 2kvim craftvim)
-host_android_files=(
-  /etc/environment.d/10-android.conf
-  /etc/profile.d/android.sh
-  /etc/fish/conf.d/android.fish
-)
-host_skel_links=(
-  /etc/skel/_boveda
-  /etc/skel/Cloud
-  /etc/skel/Idalia
-  /etc/skel/Uploads-Gracie
-  /etc/skel/Vaughan
-  /etc/skel/Work/tries
-  /etc/skel/Android/Sdk
-  /etc/skel/.local/share/clavis/wallpapers/video
-  /etc/skel/Pictures/Wallpapers/collection
-  /etc/skel/Pictures/Wallpapers/video
-  /etc/skel/.config/noctalia/wallpapers
-)
-
-snapshot_host_delivery() {
-  local path dest
-  mkdir -p "$host_backup/usr-local-bin" "$host_backup/android" "$host_backup/skel"
-  : > "$host_backup/created-paths"
-
-  for name in "${host_wrapper_names[@]}"; do
-    path="/usr/local/bin/$name"
-    if [[ -e $path || -L $path ]]; then
-      sudo cp -a "$path" "$host_backup/usr-local-bin/$name"
-    else
-      printf '%s\n' "$path" >> "$host_backup/created-paths"
-    fi
-  done
-
-  local i=0
-  for path in "${host_android_files[@]}"; do
-    i=$((i + 1))
-    dest="$host_backup/android/$i"
-    if [[ -e $path || -L $path ]]; then
-      sudo cp -a "$path" "$dest"
-      printf '%s\n' "$path" > "$dest.path"
-    else
-      printf '%s\n' "$path" >> "$host_backup/created-paths"
-    fi
-  done
-
-  for path in "${host_skel_links[@]}"; do
-    dest="$host_backup/skel/$(printf '%s' "$path" | tr '/' '_')"
-    if [[ -e $path || -L $path ]]; then
-      sudo mkdir -p "$(dirname "$dest")"
-      sudo cp -a "$path" "$dest"
-      printf '%s\n' "$path" | sudo tee "$dest.path" >/dev/null
-    else
-      printf '%s\n' "$path" >> "$host_backup/created-paths"
-    fi
-  done
-}
-
-restore_host_delivery() {
-  local path dest
-  [[ -d $host_backup ]] || return 0
-
-  if [[ -f $host_backup/created-paths ]]; then
-    while IFS= read -r path; do
-      [[ -n $path ]] || continue
-      sudo rm -f "$path"
-    done < "$host_backup/created-paths"
-  fi
-
-  for name in "${host_wrapper_names[@]}"; do
-    dest="$host_backup/usr-local-bin/$name"
-    if [[ -e $dest || -L $dest ]]; then
-      sudo mkdir -p /usr/local/bin
-      sudo cp -a "$dest" "/usr/local/bin/$name"
-    fi
-  done
-
-  local i=0
-  for path in "${host_android_files[@]}"; do
-    i=$((i + 1))
-    dest="$host_backup/android/$i"
-    if [[ -e $dest || -L $dest ]]; then
-      sudo mkdir -p "$(dirname "$path")"
-      sudo cp -a "$dest" "$path"
-    fi
-  done
-
-  for path in "${host_skel_links[@]}"; do
-    dest="$host_backup/skel/$(printf '%s' "$path" | tr '/' '_')"
-    if [[ -e $dest || -L $dest ]]; then
-      sudo mkdir -p "$(dirname "$path")"
-      sudo cp -a "$dest" "$path"
-    fi
-  done
-}
+host_skel_before="$(readlink /etc/skel/_boveda 2>/dev/null || echo __ABSENT__)"
 
 cleanup() {
   if [[ $mount_active == true ]]; then
     sudo umount "$sandbox_root/z-drive/cloud" 2>/dev/null || true
   fi
-  restore_host_delivery
   sudo rm -rf "$tmp_dir" 2>/dev/null || rm -rf "$tmp_dir"
 }
 trap cleanup EXIT
-snapshot_host_delivery
 
 sandbox_root="$tmp_dir/root"
 sandbox_home="$tmp_dir/home/tester"
@@ -406,15 +309,15 @@ else
   mal "chezmoi apply falló"
 fi
 
-# 2. Confirmar instalación de los dos dúos (shared_dir >= v0.3.4 y synchub >= 0.1.0-3).
+# 2. Confirmar instalación de los dos dúos (shared_dir >= v0.3.5 y synchub >= 0.1.0-3).
 installed_shared_dir="$("$sandbox_bin/pacman" -Q shared_dir 2>/dev/null || true)"
 installed_shared_dir_ver="$(awk '{print $2}' <<<"$installed_shared_dir")"
 if [[ -n "$installed_shared_dir_ver" ]] \
-  && [[ "$(vercmp "$installed_shared_dir_ver" "0.3.4")" -ge 0 ]] \
+  && [[ "$(vercmp "$installed_shared_dir_ver" "0.3.5")" -ge 0 ]] \
   && [[ -x "$sandbox_root/usr/bin/shared_dir" ]]; then
-  ok "dúo shared_dir instalado en >= v0.3.4 ($installed_shared_dir)"
+  ok "dúo shared_dir instalado en >= v0.3.5 ($installed_shared_dir)"
 else
-  mal "dúo shared_dir no quedó en >= v0.3.4 (actual: ${installed_shared_dir:-ausente})"
+  mal "dúo shared_dir no quedó en >= v0.3.5 (actual: ${installed_shared_dir:-ausente})"
 fi
 
 installed_synchub="$("$sandbox_bin/pacman" -Q synchub 2>/dev/null || true)"
@@ -667,7 +570,7 @@ assert_home_and_skel_link() {
   local target="$2"
   local label="$3"
   assert_symlink "$sandbox_home/$rel" "$target" "~/$label"
-  assert_symlink "/etc/skel/$rel" "$target" "/etc/skel/$label"
+  assert_symlink "$sandbox_root/etc/skel/$rel" "$target" "sandbox /etc/skel/$label"
 }
 
 assert_home_and_skel_link "_boveda" "$sandbox_root/z-drive/boveda" "_boveda"
@@ -692,27 +595,34 @@ assert_symlink "$sandbox_root/z/nvims/2kvim" "$sandbox_root/z/nvims/nvim2k" "/z/
 assert_symlink "$sandbox_root/z/nvims/cvim" \
   "$sandbox_root/z/nvims/dotfiles-craftzdog/dot_config/nvim" "/z/nvims/cvim"
 
+host_skel_after="$(readlink /etc/skel/_boveda 2>/dev/null || echo __ABSENT__)"
+if [[ "$host_skel_after" == "$host_skel_before" ]]; then
+  ok "sandbox --root no tocó /etc/skel del host ($host_skel_after)"
+else
+  mal "sandbox --root contaminó /etc/skel/_boveda del host ($host_skel_before -> $host_skel_after)"
+fi
+
 for wrapper in nvim rvim cvim 2kvim craftvim; do
-  if [[ -x /usr/local/bin/$wrapper ]] \
-    && grep -Fq 'XDG_CONFIG_DIRS="/z/nvims:' "/usr/local/bin/$wrapper"; then
-    ok "wrapper $wrapper entregado"
+  if [[ -x "$sandbox_root/usr/local/bin/$wrapper" ]] \
+    && grep -Fq 'XDG_CONFIG_DIRS="/z/nvims:' "$sandbox_root/usr/local/bin/$wrapper"; then
+    ok "wrapper $wrapper entregado en sandbox /usr/local/bin"
   else
-    mal "falta wrapper $wrapper con XDG_CONFIG_DIRS=/z/nvims"
+    mal "falta wrapper $wrapper con XDG_CONFIG_DIRS=/z/nvims en sandbox"
   fi
 done
 
-if [[ -f /etc/environment.d/10-android.conf ]] \
-  && grep -Fq 'ANDROID_HOME=/opt/android-sdk' /etc/environment.d/10-android.conf \
-  && grep -Fq 'ANDROID_PROJECTS_DIR=/z/android-projects' /etc/environment.d/10-android.conf \
-  && [[ -f /etc/profile.d/android.sh ]] \
-  && grep -Fq 'ANDROID_HOME="/opt/android-sdk"' /etc/profile.d/android.sh \
-  && grep -Fq 'ANDROID_PROJECTS_DIR="/z/android-projects"' /etc/profile.d/android.sh \
-  && [[ -f /etc/fish/conf.d/android.fish ]] \
-  && grep -Fq 'ANDROID_HOME' /etc/fish/conf.d/android.fish \
-  && grep -Fq 'ANDROID_PROJECTS_DIR' /etc/fish/conf.d/android.fish; then
-  ok "variables de Android entregadas"
+if [[ -f "$sandbox_root/etc/environment.d/10-android.conf" ]] \
+  && grep -Fq 'ANDROID_HOME=/opt/android-sdk' "$sandbox_root/etc/environment.d/10-android.conf" \
+  && grep -Fq 'ANDROID_PROJECTS_DIR=/z/android-projects' "$sandbox_root/etc/environment.d/10-android.conf" \
+  && [[ -f "$sandbox_root/etc/profile.d/android.sh" ]] \
+  && grep -Fq 'ANDROID_HOME="/opt/android-sdk"' "$sandbox_root/etc/profile.d/android.sh" \
+  && grep -Fq 'ANDROID_PROJECTS_DIR="/z/android-projects"' "$sandbox_root/etc/profile.d/android.sh" \
+  && [[ -f "$sandbox_root/etc/fish/conf.d/android.fish" ]] \
+  && grep -Fq 'ANDROID_HOME' "$sandbox_root/etc/fish/conf.d/android.fish" \
+  && grep -Fq 'ANDROID_PROJECTS_DIR' "$sandbox_root/etc/fish/conf.d/android.fish"; then
+  ok "variables de Android entregadas en sandbox"
 else
-  mal "faltan variables de Android en environment.d/profile.d/fish"
+  mal "faltan variables de Android en environment.d/profile.d/fish del sandbox"
 fi
 
 gitconfig="$sandbox_db/gitconfig"
@@ -1010,6 +920,8 @@ else
 
   assert_grep_absent "$cw_file" 'chmod -R g+rwX /opt/android-sdk' 'chmod -R g+rwX /opt/android-sdk en converge-workstation.sh'
   assert_grep_absent "$WORKSTATION_ROOT/scripts/omarchy-onboarding/install-haku.sh" 'install -d -o "$INVOKING_USER" -g wheel -m 2770 "$BUILD_DIR"' 'creación de /opt/src en install-haku.sh'
+  assert_grep_absent "$WORKSTATION_ROOT/scripts/omarchy-onboarding/install-haku.sh" 'chmod -R g+rwX' 'chmod -R g+rwX en install-haku.sh'
+  assert_grep_absent "$WORKSTATION_ROOT/scripts/omarchy-onboarding/install-clavis.sh" 'chmod -R g+rwX' 'chmod -R g+rwX en install-clavis.sh'
   assert_grep_absent "$WORKSTATION_ROOT/scripts/secrets/desbloquear-secretos.sh" 'ln -sfn /etc/rclone/rclone.conf' 'enlace rclone en desbloquear-secretos.sh'
   assert_grep_absent "$WORKSTATION_ROOT/assets/system/usr/local/bin/disposable-session-manager.sh" 'ln -snf /z/wallpaper-collection' 'symlink incompatible de wallpapers en disposable-session-manager.sh'
   assert_grep_absent "$WORKSTATION_ROOT/scripts/sync-stack/instalar.sh" 'sed -i .*user_allow_other' 'edición de /etc/fuse.conf en sync-stack/instalar.sh' -E
