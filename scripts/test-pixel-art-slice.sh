@@ -152,27 +152,19 @@ else
   fail "caso 6: inesperado (calls=$(count_calls))"
 fi
 
-# Caso 7: permisos compartidos y preservación de setgid
+# Caso 7: preserva modo/setgid/grupo previo del directorio sin ejecutar chgrp/chmod
 mkdir -p "$tmp/case7"
 chmod 2750 "$tmp/case7"
 : >"$CALLS_LOG"
+before_dir_perm="$(stat -c '%a' "$tmp/case7")"
+before_dir_grp="$(stat -c '%G' "$tmp/case7")"
 run_installer "$tmp/case7" "$tmp/bin:/usr/bin:/bin" "$tmp/zips/nested.zip" >/dev/null
 dir_perm="$(stat -c '%a' "$tmp/case7")"
-file_perm="$(stat -c '%a' "$tmp/case7/a.png")"
-dir_other="$(( 8#$dir_perm & 8#7 ))"
-file_other="$(( 8#$file_perm & 8#7 ))"
-dir_grp="$(( (8#$dir_perm >> 3) & 8#7 ))"
-file_grp="$(( (8#$file_perm >> 3) & 8#7 ))"
-dir_sgid="$(( 8#$dir_perm & 8#2000 ))"
-if [[ "$dir_other" -eq 0 && "$file_other" -eq 0 && "$((dir_grp & 5))" -eq 5 && "$((file_grp & 4))" -eq 4 && "$dir_sgid" -ne 0 ]]; then
-  pass "caso 7: permisos g+rX,o-rwx y bit setgid preservado"
+dir_grp="$(stat -c '%G' "$tmp/case7")"
+if [[ "$dir_perm" == "$before_dir_perm" && "$dir_grp" == "$before_dir_grp" ]]; then
+  pass "caso 7: modo/setgid y grupo previos preservados (sin tocar permisos)"
 else
-  fail "caso 7: permisos inesperados (dir=$dir_perm, file=$file_perm)"
-fi
-if chgrp wheel "$tmp/case7" 2>/dev/null; then
-  assert_eq "caso 7: grupo wheel aplicado" "wheel" "$(stat -c '%G' "$tmp/case7/a.png")"
-else
-  pass "caso 7: entorno no permite chgrp wheel (validación tolerante)"
+  fail "caso 7: permisos/grupo cambiaron (antes=$before_dir_perm:$before_dir_grp, despues=$dir_perm:$dir_grp)"
 fi
 
 # Caso 8: idempotencia
@@ -211,6 +203,10 @@ if grep -Fq 'mkdir -p "$ART_DIR"' "$SCRIPT"; then
 fi
 if grep -Eq '/home/|/Users/' "$SCRIPT"; then
   fail "caso 10: contiene ruta personal hardcodeada"
+  hygiene_ok=0
+fi
+if grep -Eq '^[[:space:]]*(chgrp|chmod)[[:space:]]+-R' "$SCRIPT"; then
+  fail "caso 10: contiene chgrp/chmod recursivo (los permisos pertenecen a shared_dir)"
   hygiene_ok=0
 fi
 if grep -Fq 'run_onchange_' "$SCRIPT"; then
