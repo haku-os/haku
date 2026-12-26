@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# run_onchange_after_45-enable-forkhub-timer.sh.tmpl
+# Habilita forkhub.timer vía workstation-converge --layer 07.
+# duos.yaml hash: {{ include ".chezmoidata/duos.yaml" | sha256sum }}
+# ==============================================================================
+set -euo pipefail
+
+if ! command -v workstation-converge >/dev/null 2>&1; then
+  echo "==> [chezmoi] [07-timers] ERROR: workstation-converge no está instalado; revisa 00-duos." >&2
+  exit 1
+fi
+
+if ! command -v forkhub >/dev/null 2>&1; then
+  echo "==> [chezmoi] [07-timers] ERROR: forkhub no está instalado; revisa 00-duos." >&2
+  exit 1
+fi
+
+echo "==> [chezmoi] [07-timers] workstation-converge --layer 07 --timers forkhub.timer"
+if [[ $EUID -eq 0 ]]; then
+  workstation-converge --layer 07 --timers "forkhub.timer"
+else
+  sudo workstation-converge --layer 07 --timers "forkhub.timer"
+fi
