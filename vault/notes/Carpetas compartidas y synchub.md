@@ -1,7 +1,7 @@
 ---
 date: 2026-12-26
 tags: [haku, runbook, shared-dir, synchub, chezmoi, btrfs-gfs, udev]
-summary: Resultado de correr el runbook de haku: paquetes, carpetas creadas, clones, enlaces, wrappers, papelera y suite synchub.
+summary: "Resultado de correr el runbook de haku: paquetes, carpetas creadas, clones, enlaces, wrappers, papelera y suite synchub."
 ---
 
 Esta nota dice qué queda en la PC si se corre el runbook de `haku` en la rama `migracion`. Chezmoi, con raíz en `dotfiles/`, instala los dos dúos, aplica las carpetas compartidas, habilita los watchers y habilita el montaje de Google Drive.
