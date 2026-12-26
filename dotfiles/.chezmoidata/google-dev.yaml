@@ -1,0 +1,10 @@
+# Parámetros declarativos de la Suite Google Dev.
+# La ejecución vive en el dúo haku-os/aur-google-dev (/usr/bin/google-dev-setup).
+google_dev:
+  default_java: "java-21-openjdk"
+  sdk_root: "/opt/android-sdk"
+  sdk_components:
+    - "platform-tools"
+    - "platforms;android-35"
+    - "build-tools;35.0.0"
+  chrome_symlink: "/usr/local/bin/google-chrome"
