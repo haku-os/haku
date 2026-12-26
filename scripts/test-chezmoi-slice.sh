@@ -132,6 +132,7 @@ sandbox_log="$tmp_dir/log"
 mount_backing="$tmp_dir/cloud-backing"
 
 mkdir -p \
+  "$sandbox_root/etc/rclone" \
   "$sandbox_root/etc/skel" \
   "$sandbox_root/etc/synchub/targets.d" \
   "$sandbox_root/home/tester" \
@@ -140,6 +141,9 @@ mkdir -p \
   "$sandbox_db" \
   "$sandbox_log" \
   "$mount_backing"
+
+# Sembrar un remoto [gdrive] en el sandbox para validar la ruta completa con arranque.
+printf '[gdrive]\ntype = drive\n' > "$sandbox_root/etc/rclone/rclone.conf"
 
 # Estado inicial del sandbox: shared_dir en v0.3.2 (ya no basta) y synchub ausente.
 printf 'shared_dir 0.3.2-1\n' > "$sandbox_db/installed"
@@ -496,6 +500,19 @@ else
   mal "rclone-gdrive-mount.service no arrancó después de existir /z-drive/cloud"
 fi
 
+# 6a. Confirmar que sin remoto [gdrive] en rclone.conf, 30_enable-rclone-mount.sh
+# habilita el servicio sin --now y termina en 0 (máquina limpia).
+sudo cp "$sandbox_root/etc/rclone/rclone.conf" "$tmp_dir/rclone.conf.bak"
+sudo truncate -s 0 "$sandbox_root/etc/rclone/rclone.conf"
+if env PATH="$sandbox_bin:$PATH" HOME="$sandbox_home" HAKU_SYSTEM_ROOT="$sandbox_root" \
+  bash "$REPO_ROOT/dotfiles/run_after_30_enable-rclone-mount.sh" >/dev/null \
+  && grep -q 'args=enable rclone-gdrive-mount.service cloud_existed=yes cloud_mode=2770' "$sandbox_log/systemctl.log"; then
+  ok "sin remoto [gdrive], rclone-gdrive-mount.service se habilita sin --now y no falla"
+else
+  mal "sin remoto [gdrive], 30_enable-rclone-mount.sh no habilitó limpiamente sin --now"
+fi
+sudo mv "$tmp_dir/rclone.conf.bak" "$sandbox_root/etc/rclone/rclone.conf"
+
 # 6b. Confirmar que los watchers, timers y unidades del dúo quedan habilitados y
 # arrancados después de crear y reparar las carpetas.
 watcher_units=(
@@ -680,12 +697,20 @@ for trash_root in /z /z-drive /zt /z-home-repos /opt/android-sdk /z/android-proj
   fi
 done
 
-# 10. Confirmar que la documentación del slice nombra los repos nuevos de shared_dir.
+# 10. Confirmar que la documentación del slice incluye estándar del dúo, ADR 0002 y nombres nuevos.
 if grep -rnq 'haku-os/aur-shared_dir-arch' "$REPO_ROOT/vault/notes" "$REPO_ROOT/docs" 2>/dev/null \
   && grep -rnq 'haku-os/aur-shared_dir\b' "$REPO_ROOT/vault/notes" "$REPO_ROOT/docs" 2>/dev/null; then
   ok "documentación nombra haku-os/aur-shared_dir y haku-os/aur-shared_dir-arch"
 else
   mal "documentación del slice no nombra haku-os/aur-shared_dir y haku-os/aur-shared_dir-arch"
+fi
+
+if [[ -f "$REPO_ROOT/docs/adr/0002-arbol-de-decision-y-estandar-duo-repositorios.md" \
+  && -f "$REPO_ROOT/vault/notes/Estandar de duo de repositorios.md" ]] \
+  && ! grep -rnq 'pj-domina-rf-shared_dir' "$REPO_ROOT/vault/notes" "$REPO_ROOT/docs" 2>/dev/null; then
+  ok "estándar del dúo y ADR 0002 presentes en haku sin nombres viejos"
+else
+  mal "falta estándar del dúo/ADR 0002 o quedan referencias a pj-domina-rf-shared_dir"
 fi
 
 # 11. Confirmar que workstation, rf-dotfiles y kaku ya no crean /z*.
@@ -782,6 +807,8 @@ else
     'assets/system/usr/local/bin/synchub' \
     'assets/system/usr/local/bin/fix_shared_dir_perms.sh' \
     'assets/system/usr/local/bin/z-perms_watcher.sh' \
+    'assets/system/etc/systemd/system/rclone-gdrive-mount.service' \
+    'assets/system/etc/udev/rules.d/99-almacen-btrfs.rules' \
     '02 - Almacenamiento Compartido/02.4 - Suite Declarativa synchub y Automatizacion Udev.md' \
     '07 - Referencias del Sistema/07.6 - Estandar de Duo Repositorios y Arbol de Decision (git-setup vs shared_dir).md' \
     'docs/adr/0002-arbol-de-decision-y-estandar-duo-repositorios.md'
