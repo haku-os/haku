@@ -865,10 +865,50 @@ else
     "$WORKSTATION_ROOT/scripts/omarchy-onboarding/install-clavis.sh" \
     "$WORKSTATION_ROOT/scripts/omarchy-onboarding/install-alexsh.sh" \
     "$WORKSTATION_ROOT/scripts/omarchy-onboarding/onboard-machine.sh" \
-    "$WORKSTATION_ROOT/scripts/forkhub/forkhub"
+    "$WORKSTATION_ROOT/scripts/forkhub/forkhub" \
+    "$WORKSTATION_ROOT/assets/system/usr/local/bin/forkhub"
   do
     assert_grep_absent "$zt_file" 'mkdir -p /zt' "mkdir -p /zt en ${zt_file##*/}"
   done
+
+  # La copia instalada de forkhub debe respetar el mismo guard de /zt/.tmp que scripts/forkhub/forkhub.
+  for fk_rel in 'scripts/forkhub/forkhub' 'assets/system/usr/local/bin/forkhub'; do
+    fk_file="$WORKSTATION_ROOT/$fk_rel"
+    if [[ ! -f "$fk_file" ]]; then
+      mal "falta $fk_rel"
+    elif grep -F -q 'if [[ "$candidate" == /zt/.tmp ]]; then' "$fk_file"; then
+      ok "guard de /zt/.tmp presente en $fk_rel"
+    else
+      mal "$fk_rel todavía puede hacer mkdir -p sobre /zt/.tmp"
+    fi
+  done
+
+  # converge-workstation.sh ya no clona /z/nvims ni /z/nyxuri*, ni entrega sus enlaces/wrappers/Android env.
+  cw_file="$WORKSTATION_ROOT/scripts/omarchy-onboarding/converge-workstation.sh"
+  if [[ ! -f "$cw_file" ]]; then
+    mal "falta scripts/omarchy-onboarding/converge-workstation.sh"
+  else
+    assert_grep_absent "$cw_file" 'git clone https://github.com/robert-flo/rvim.git /z/nvims/rvim' 'clone de /z/nvims/rvim en converge-workstation.sh'
+    assert_grep_absent "$cw_file" 'git clone -b personal https://github.com/robert-flo/dotfiles-craftzdog.git /z/nvims/dotfiles-craftzdog' 'clone de /z/nvims/dotfiles-craftzdog en converge-workstation.sh'
+    assert_grep_absent "$cw_file" 'git clone https://github.com/2KAbhishek/nvim2k.git /z/nvims/nvim2k' 'clone de /z/nvims/nvim2k en converge-workstation.sh'
+    assert_grep_absent "$cw_file" 'ln -sfn .* /z/nvims/' 'symlinks de /z/nvims en converge-workstation.sh' -E
+    assert_grep_absent "$cw_file" 'for nv_bin in nvim rvim cvim 2kvim; do' 'instalación de wrappers Neovim en converge-workstation.sh'
+    assert_grep_absent "$cw_file" 'install_sys_file "/usr/local/bin/craftvim"' 'instalación de craftvim en converge-workstation.sh'
+    assert_grep_absent "$cw_file" 'ln -sfn "$BUILD_DIR/nyxuri" /z/nyxuri' 'symlink sobre /z/nyxuri en converge-workstation.sh'
+    assert_grep_absent "$cw_file" 'ln -sfn "$BUILD_DIR/nyxuri-upstream" /z/nyxuri-upstream' 'symlink sobre /z/nyxuri-upstream en converge-workstation.sh'
+    assert_grep_absent "$cw_file" 'install_sys_file "/etc/environment.d/10-android.conf"' 'instalación de 10-android.conf en converge-workstation.sh'
+    assert_grep_absent "$cw_file" 'install_sys_file "/etc/profile.d/android.sh"' 'instalación de android.sh en converge-workstation.sh'
+    assert_grep_absent "$cw_file" 'install_sys_file "/etc/fish/conf.d/android.fish"' 'instalación de android.fish en converge-workstation.sh'
+    assert_grep_absent "$cw_file" 'ln -sfn /z/wallpaper-collection' 'symlinks de wallpapers compartidos en converge-workstation.sh'
+  fi
+
+  # onboard-machine.sh ya no crea los symlinks /z/fo-omarchy ni /z/fork-docs (los entrega el dúo).
+  ob_file="$WORKSTATION_ROOT/scripts/omarchy-onboarding/onboard-machine.sh"
+  if [[ ! -f "$ob_file" ]]; then
+    mal "falta scripts/omarchy-onboarding/onboard-machine.sh"
+  else
+    assert_grep_absent "$ob_file" 'run ln -sfn "$target_path" "$link_path"' 'creación de symlinks /z/fo-omarchy y /z/fork-docs en onboard-machine.sh'
+  fi
 fi
 
 if [[ ! -d "$RF_DOTFILES_ROOT" ]]; then
