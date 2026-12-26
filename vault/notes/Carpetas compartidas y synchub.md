@@ -20,11 +20,12 @@ Esta nota dice qué queda en la PC si se corre el runbook de `haku` en la rama `
 
 Los datos del slice son declarativos en `dotfiles/.chezmoidata/` (`duos.yaml` y `storage.yaml`) y los scripts `run_onchange_` viven bajo `dotfiles/.chezmoiscripts/` compartiendo `dotfiles/.chezmoitemplates/haku-lib.sh`. Si los manifiestos no cambian, `chezmoi apply` termina sin re-ejecutarlos; cualquier cambio de versión o unidad dispara solo las fases afectadas.
 
-1. `dotfiles/.chezmoiscripts/00-duos/run_onchange_before_10-install-duos.sh.tmpl` instala o actualiza `shared_dir` (`>= 0.3.6` desde `haku-os/aur-shared_dir-arch`) y `synchub` (`>= 0.1.0-3` desde `haku-os/aur-synchub-arch`, que también deja `/etc/skel/.config/rclone/rclone.conf -> /etc/rclone/rclone.conf`).
+1. `dotfiles/.chezmoiscripts/00-duos/run_onchange_before_10-install-duos.sh.tmpl` instala o actualiza `shared_dir` (`>= 0.3.6` desde `haku-os/aur-shared_dir-arch`) y `synchub` (`>= 0.2.0-1` desde `haku-os/aur-synchub-arch`, que también deja `/etc/skel/.config/rclone/rclone.conf -> /etc/rclone/rclone.conf`).
 2. `dotfiles/.chezmoiscripts/10-storage/run_onchange_before_20-converge-shared-dirs.sh.tmpl` corre `sudo shared_dir --slice --no-monitoring` antes de aplicar dotfiles de usuario.
 3. `dotfiles/dot_config/rclone/symlink_rclone.conf` deja `~/.config/rclone/rclone.conf` apuntando a `/etc/rclone/rclone.conf`.
 4. `dotfiles/.chezmoiscripts/10-storage/run_onchange_after_25-enable-watchers.sh.tmpl` exige que existan las 6 rutas declaradas en `storage.yaml` y ejecuta `systemctl enable --now` sobre sus servicios y timers de permisos.
 5. `dotfiles/.chezmoiscripts/10-storage/run_onchange_after_30-enable-rclone-mount.sh.tmpl` exige que exista `/z-drive/cloud`. Si `/etc/rclone/rclone.conf` define `[gdrive]`, habilita y arranca `rclone-gdrive-mount.service`; si no, la habilita sin arrancarla.
+6. `dotfiles/.chezmoiscripts/10-storage/run_onchange_after_35-enable-synchub.sh.tmpl` habilita los 5 temporizadores `synchub@*.timer` (`boveda`, `idalia`, `tries`, `uploads-gracie`, `vaughan`), `synchub-watch@tries.service` y `synchub-btrfs-attach.service` desde `dotfiles/.chezmoidata/synchub.yaml` (con `--now` solo si `[gdrive]` está definido).
 
 ## Carpetas que crea el slice
 
@@ -146,21 +147,28 @@ Papelera `<raíz>/.Trash` en `/z`, `/z-drive`, `/zt`, `/z-home-repos`, `/opt/and
 
 | Objetivo | Archivo | Origen local | Destino remoto | Qué hace |
 | --- | --- | --- | --- | --- |
-| `tries` | `tries.conf` | `/z-drive/tries` | `gdrive:gracie` y Btrfs | Snapshots GFS y watcher. |
-| `idalia` | `idalia.conf` | `/z-drive/idalia` | `gdrive:Idalia` | Biblioteca multimedia. |
+| `tries` | `tries.conf` | `/z-drive/tries` | `gdrive:gracie` y Btrfs | GitHub SSoT preventivo (`git_ssot=true`), snapshots GFS y watcher (`synchub-watch@tries.service`, debounce 300s). |
+| `idalia` | `idalia.conf` | `/z-drive/idalia` | `gdrive:Idalia` y Btrfs | Biblioteca multimedia con bootstrap híbrido Btrfs→Drive de 3 pasos. |
+| `vaughan` | `vaughan.conf` | `/z-drive/vaughan` | `gdrive:vaughan` y Btrfs | Recursos y multimedia (~105 GB) con bootstrap híbrido Btrfs→Drive de 3 pasos y snapshots GFS. |
 | `uploads-gracie` | `uploads-gracie.conf` | `/z-drive/uploads-gracie` | `gdrive:Uploads-Gracie` | Subidas. |
 | `boveda` | `boveda.conf` | `/z-drive/boveda` | `gdrive_boveda:` | Bóveda cifrada AES-256. |
 
 ```bash
 synchub status
+synchub status --json
 synchub sync tries
-synchub sync --all
+synchub all --replica --dry-run
+synchub all --poweroff
+synchub watch tries
 synchub add proyectos
 synchub remove proyectos
 synchub prune-snapshots gracie
 ```
 
-`synchub add` crea `/z-drive/<nombre>` con el contrato compartido y no enlaza homes ni `/etc/skel`.
+- **Escudo anti-borrado:** si una carpeta local está vacía en modo `master`, `synchub` aborta para no borrar datos en Google Drive.
+- **Bootstrap híbrido de 3 pasos (`vaughan`, `idalia`):** en `--pull`/`--replica`, restaura primero desde `ALMACEN_BTRFS` si existe, descarga de Google Drive solo el delta (con `--skip-links`), y replica de vuelta a Btrfs generando snapshot CoW con retención GFS.
+- **GitHub SSoT (`tries`):** antes de respaldar código hacia Drive o Btrfs, ejecuta `git pull --rebase --autostash` no interactivo (`GIT_TERMINAL_PROMPT=0`) y reporta advertencia sin abortar todo el lote si un repositorio falla.
+- **`synchub add`:** crea `/z-drive/<nombre>` con el contrato compartido y no enlaza homes ni `/etc/skel`.
 
 La retención GFS guarda 1 snapshot por hora durante 12 horas, 1 por día durante 7 días, 1 por semana durante 4 semanas y 1 por mes durante 3 meses.
 
