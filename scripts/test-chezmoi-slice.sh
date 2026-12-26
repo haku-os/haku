@@ -31,6 +31,7 @@ trap cleanup EXIT
 
 sandbox_root="$tmp_dir/root"
 sandbox_home="$tmp_dir/home/tester"
+sandbox_omarchy_home="$sandbox_root/home/omarchy"
 sandbox_bin="$tmp_dir/bin"
 sandbox_db="$tmp_dir/db"
 sandbox_log="$tmp_dir/log"
@@ -41,6 +42,7 @@ mkdir -p \
   "$sandbox_root/etc/skel" \
   "$sandbox_root/etc/synchub/targets.d" \
   "$sandbox_root/home/tester" \
+  "$sandbox_omarchy_home" \
   "$sandbox_home" \
   "$sandbox_bin" \
   "$sandbox_db" \
@@ -150,11 +152,15 @@ cat > "$sandbox_bin/getent" <<EOF
 #!/usr/bin/env bash
 set -Eeuo pipefail
 if [[ \${1:-} == group && \${2:-} == wheel ]]; then
-  printf 'wheel:x:10:tester\\n'
+  printf 'wheel:x:10:tester,omarchy\\n'
   exit 0
 fi
 if [[ \${1:-} == passwd && \${2:-} == tester ]]; then
   printf 'tester:x:%s:%s:Tester:%s:/bin/bash\\n' "$SANDBOX_UID" "$SANDBOX_GID" "$sandbox_home"
+  exit 0
+fi
+if [[ \${1:-} == passwd && \${2:-} == omarchy ]]; then
+  printf 'omarchy:x:1001:1001:Omarchy:%s:/bin/bash\\n' "$sandbox_omarchy_home"
   exit 0
 fi
 exec /usr/bin/getent "\$@"
@@ -257,6 +263,16 @@ for f in "${excluded_files[@]}"; do
   sudo chmod 0600 "$f"
 done
 
+# Sembrar ocupantes en rutas de enlace: directorio vacío, directorio con
+# contenido y archivo que no es enlace. omarchy es miembro de wheel.
+mkdir -p \
+  "$sandbox_home/_boveda" \
+  "$sandbox_root/etc/skel/_boveda" \
+  "$sandbox_omarchy_home/_boveda" \
+  "$sandbox_omarchy_home/Cloud"
+printf 'keep-me\n' > "$sandbox_omarchy_home/Cloud/note.txt"
+printf 'not-a-link\n' > "$sandbox_omarchy_home/Vaughan"
+
 fallas=0
 ok() { printf 'ok   %s\n' "$*"; }
 mal() { printf 'FALLA %s\n' "$*"; fallas=$((fallas + 1)); }
@@ -303,21 +319,21 @@ run_chezmoi() {
 }
 
 # 1. Aplicar chezmoi por primera vez.
-if run_chezmoi; then
+if run_chezmoi | tee "$sandbox_log/chezmoi-apply.log"; then
   ok "chezmoi apply completó"
 else
   mal "chezmoi apply falló"
 fi
 
-# 2. Confirmar instalación de los dos dúos (shared_dir >= v0.3.5 y synchub >= 0.1.0-3).
+# 2. Confirmar instalación de los dos dúos (shared_dir >= v0.3.6 y synchub >= 0.1.0-3).
 installed_shared_dir="$("$sandbox_bin/pacman" -Q shared_dir 2>/dev/null || true)"
 installed_shared_dir_ver="$(awk '{print $2}' <<<"$installed_shared_dir")"
 if [[ -n "$installed_shared_dir_ver" ]] \
-  && [[ "$(vercmp "$installed_shared_dir_ver" "0.3.5")" -ge 0 ]] \
+  && [[ "$(vercmp "$installed_shared_dir_ver" "0.3.6")" -ge 0 ]] \
   && [[ -x "$sandbox_root/usr/bin/shared_dir" ]]; then
-  ok "dúo shared_dir instalado en >= v0.3.5 ($installed_shared_dir)"
+  ok "dúo shared_dir instalado en >= v0.3.6 ($installed_shared_dir)"
 else
-  mal "dúo shared_dir no quedó en >= v0.3.5 (actual: ${installed_shared_dir:-ausente})"
+  mal "dúo shared_dir no quedó en >= v0.3.6 (actual: ${installed_shared_dir:-ausente})"
 fi
 
 installed_synchub="$("$sandbox_bin/pacman" -Q synchub 2>/dev/null || true)"
@@ -579,6 +595,33 @@ assert_home_and_skel_link "Idalia" "$sandbox_root/z-drive/idalia" "Idalia"
 assert_home_and_skel_link "Uploads-Gracie" "$sandbox_root/z-drive/uploads-gracie" "Uploads-Gracie"
 assert_home_and_skel_link "Vaughan" "$sandbox_root/z-drive/vaughan" "Vaughan"
 assert_home_and_skel_link "Work/tries" "$sandbox_root/z-drive/tries" "Work/tries"
+assert_symlink "$sandbox_omarchy_home/_boveda" "$sandbox_root/z-drive/boveda" "omarchy ~/_boveda"
+assert_symlink "$sandbox_omarchy_home/Idalia" "$sandbox_root/z-drive/idalia" "omarchy ~/Idalia"
+assert_symlink "$sandbox_omarchy_home/Work/tries" "$sandbox_root/z-drive/tries" "omarchy ~/Work/tries"
+if [[ -d "$sandbox_omarchy_home/Cloud" && ! -L "$sandbox_omarchy_home/Cloud" ]] \
+  && [[ "$(cat "$sandbox_omarchy_home/Cloud/note.txt")" == "keep-me" ]]; then
+  ok "directorio no vacío de omarchy ~/Cloud no se pisó"
+else
+  mal "se pisó el directorio no vacío de omarchy ~/Cloud"
+fi
+if grep -Fq "Not replacing existing path $sandbox_omarchy_home/Cloud with a symlink." \
+  "$sandbox_log/chezmoi-apply.log"; then
+  ok "aviso al no reemplazar omarchy ~/Cloud"
+else
+  mal "faltó aviso al no reemplazar omarchy ~/Cloud"
+fi
+if [[ -f "$sandbox_omarchy_home/Vaughan" && ! -L "$sandbox_omarchy_home/Vaughan" ]] \
+  && [[ "$(cat "$sandbox_omarchy_home/Vaughan")" == "not-a-link" ]]; then
+  ok "archivo que no es enlace de omarchy ~/Vaughan no se pisó"
+else
+  mal "se pisó el archivo que no es enlace de omarchy ~/Vaughan"
+fi
+if grep -Fq "Not replacing existing path $sandbox_omarchy_home/Vaughan with a symlink." \
+  "$sandbox_log/chezmoi-apply.log"; then
+  ok "aviso al no reemplazar omarchy ~/Vaughan"
+else
+  mal "faltó aviso al no reemplazar omarchy ~/Vaughan"
+fi
 assert_home_and_skel_link "Android/Sdk" "$sandbox_root/opt/android-sdk" "Android/Sdk"
 assert_home_and_skel_link ".local/share/clavis/wallpapers/video" \
   "$sandbox_root/z/wallpaper-collection/video" "clavis wallpapers/video"
