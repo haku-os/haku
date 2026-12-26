@@ -7,8 +7,8 @@
 set -euo pipefail
 
 if ! command -v workstation-converge >/dev/null 2>&1; then
-  echo "==> [chezmoi] [02-wallpapers] AVISO: workstation-converge no está instalado aún; se omite Capa 02." >&2
-  exit 0
+  echo "==> [chezmoi] [02-wallpapers] ERROR: workstation-converge no está instalado; revisa 00-duos." >&2
+  exit 1
 fi
 
 ADMIN_USER="{{ .workstation.admin_user }}"
