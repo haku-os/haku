@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# run_after_seed-vscode-config.sh.tmpl
+# Siembra la configuración de VS Code usando el binario del dúo `vscode-config`
+# (`/usr/bin/seed-vscode-config`, Arquetipo A en haku-os/aur-vscode-config-arch).
+#
+# - Solo actúa en el apply del usuario principal (`niri`); guest, sandbox y el
+#   resto salen con 0 antes de `getent`, `jq` o `sudo`.
+# - Usuarios objetivo: grupo `personal-agents` en `.chezmoidata/mcp-servers.json`.
+# - El log de extensiones vive en `$HOME/.local/state/vscode-config/` por usuario;
+#   ya no requiere clonar repos privados ni enlazar archivos en `/tmp`.
+# - Idempotente por usuario (marcador `seed-vscode.done` + guards en el CLI).
+# ==============================================================================
+set -euo pipefail
+
+apply_user="$(id -un)"
+if [[ "$apply_user" != "niri" ]]; then
+  echo "==> [chezmoi] Sembrado de VS Code: solo en el apply de niri ($apply_user); omitiendo."
+  exit 0
+fi
+
+source_dir="{{ .chezmoi.sourceDir }}"
+AGENT_MANIFEST="${VSCODE_SEED_MANIFEST:-$source_dir/.chezmoidata/mcp-servers.json}"
+TARGET_USERS="${VSCODE_SEED_TARGET_USERS:-}"
+SEED_BIN="${VSCODE_SEED_BIN:-/usr/bin/seed-vscode-config}"
+SKIP_EXTENSIONS="${SKIP_EXTENSIONS:-0}"
+
+warn() { echo "==> [chezmoi] Aviso: $*" >&2; }
+
+fail_or_warn() {
+  local msg="$1"
+  if [[ "${RF_APPLY_FULL:-0}" == "1" ]]; then
+    echo "==> [chezmoi] ERROR: $msg" >&2
+    exit 1
+  fi
+  warn "$msg"
+  exit 0
+}
+
+if [[ ! -x "$SEED_BIN" ]]; then
+  fail_or_warn "no se encontró $SEED_BIN (dúo vscode-config pendiente en 00-duos)."
+fi
+
+if [[ -z "$TARGET_USERS" ]]; then
+  if [[ ! -f "$AGENT_MANIFEST" ]]; then
+    fail_or_warn "no existe el manifest de usuarios: $AGENT_MANIFEST"
+  fi
+  if ! command -v jq >/dev/null 2>&1; then
+    fail_or_warn "falta jq para leer $AGENT_MANIFEST"
+  fi
+  TARGET_USERS="$(jq -r '.groups["personal-agents"] // [] | join(" ")' "$AGENT_MANIFEST")"
+fi
+
+if [[ -z "$TARGET_USERS" ]]; then
+  echo "==> [chezmoi] Sin usuarios objetivo en personal-agents; omitiendo."
+  exit 0
+fi
+
+args=()
+[[ "$SKIP_EXTENSIONS" == "1" ]] && args+=(--skip-extensions)
+
+seed_user() {
+  local user="$1"
+  local user_home
+  if ! user_home="$(getent passwd "$user" | cut -d: -f6)" || [[ -z "$user_home" ]]; then
+    warn "usuario '$user' no existe en getent passwd; omitiendo."
+    return 0
+  fi
+
+  if [[ "$user" == "$apply_user" ]]; then
+    HOME="$user_home" "$SEED_BIN" "${args[@]}" || warn "sembrado incompleto para $user"
+  else
+    if ! command -v sudo >/dev/null 2>&1; then
+      if [[ "${RF_APPLY_FULL:-0}" == "1" ]]; then
+        echo "==> [chezmoi] ERROR: falta sudo para sembrar a $user" >&2
+        exit 1
+      fi
+      warn "sin sudo; omitiendo sembrado de $user"
+      return 0
+    fi
+    sudo -u "$user" -H "$SEED_BIN" "${args[@]}" || warn "sembrado incompleto para $user"
+  fi
+}
+
+for user in $TARGET_USERS; do
+  seed_user "$user"
+done
