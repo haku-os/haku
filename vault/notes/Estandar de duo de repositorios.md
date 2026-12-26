@@ -10,7 +10,7 @@ Este runbook fija el estándar para sacar herramientas del sistema hacia paquete
 
 Un dúo son dos repositorios para una misma herramienta.
 
-1. **Repositorio de producto.** Tiene el código, los assets, las pruebas y un `Makefile` con `DESTDIR`. Se versiona con tags (`v0.3.4`). No tiene `PKGBUILD`.
+1. **Repositorio de producto.** Tiene el código, los assets, las pruebas y un `Makefile` con `DESTDIR`. Se versiona con tags (`v0.3.5`). No tiene `PKGBUILD`.
 2. **Repositorio `-arch`.** Tiene el `PKGBUILD`, `.SRCINFO` y, si hace falta, un `.install`. Su trabajo es construir el paquete Pacman a partir de un tag o commit fijado del producto, e instalar esos archivos en rutas del sistema.
 
 El `-arch` no crea carpetas compartidas, no clona repositorios y no deja enlaces en los homes. Eso lo hace el comando del producto, después de que el paquete ya está instalado, y lo dispara chezmoi en `haku`.
@@ -31,7 +31,7 @@ Los dos dúos migrados en este slice son arquetipo B.
 | Pieza | Repositorio | Para qué sirve |
 | --- | --- | --- |
 | Producto | [haku-os/aur-shared_dir](https://github.com/haku-os/aur-shared_dir) | Contiene `shared_dir`, la reparación de permisos, los watchers y los assets de enlaces, wrappers y Android. El comando `shared_dir --slice` es el único creador y reparador de las carpetas compartidas de este slice. |
-| Paquete | [haku-os/aur-shared_dir-arch](https://github.com/haku-os/aur-shared_dir-arch), rama `master` | Construye el paquete `shared_dir`. La versión empaquetada es `0.3.4-1`, desde el tag `v0.3.4`. |
+| Paquete | [haku-os/aur-shared_dir-arch](https://github.com/haku-os/aur-shared_dir-arch), rama `master` | Construye el paquete `shared_dir`. La versión empaquetada es `0.3.5-1`, desde el tag `v0.3.5`. |
 
 Qué instala el paquete `shared_dir` en la PC:
 
@@ -59,7 +59,7 @@ El detalle de cada carpeta, clon y enlace está en [[Carpetas compartidas y sync
 | Pieza | Repositorio | Para qué sirve |
 | --- | --- | --- |
 | Producto | [haku-os/aur-synchub](https://github.com/haku-os/aur-synchub) | Contiene el comando `synchub`, los objetivos declarativos, las unidades, la regla udev y la lógica de sincronización con rclone. |
-| Paquete | [haku-os/aur-synchub-arch](https://github.com/haku-os/aur-synchub-arch), rama `main` | Construye el paquete `synchub`. La versión empaquetada es `0.1.0-2`, fijada al commit `2b91de6` del producto, que ya no enlaza homes ni `/etc/skel`. |
+| Paquete | [haku-os/aur-synchub-arch](https://github.com/haku-os/aur-synchub-arch), rama `main` | Construye el paquete `synchub`. La versión empaquetada es `0.1.0-3`, fijada al commit `2b91de6` del producto (sin enlaces en homes ni `/etc/skel` desde `synchub add`) y entrega `/etc/skel/.config/rclone/rclone.conf -> /etc/rclone/rclone.conf` en `synchub.install`. |
 
 Qué instala el paquete `synchub` en la PC:
 
@@ -71,6 +71,7 @@ Qué instala el paquete `synchub` en la PC:
 - `/etc/rclone/exclusiones-sync.txt`, `sync-idalia.conf` y `sync-uploads-gracie.conf`
 - `RCLONE_CONFIG=/etc/rclone/rclone.conf` en `/etc/environment.d/20-rclone.conf`, `/etc/profile.d/20-rclone.sh` y `/etc/fish/conf.d/rclone.fish`
 - `/etc/fuse.conf`, con `user_allow_other`
+- `/etc/skel/.config/rclone/rclone.conf -> /etc/rclone/rclone.conf` (desde `synchub.install`)
 - `/usr/lib/systemd/system/rclone-gdrive-mount.service`
 
 Instalar el paquete no habilita esas unidades. Chezmoi las habilita después, y solo el montaje de rclone, cuando `/z-drive/cloud` ya existe.
@@ -79,11 +80,11 @@ Instalar el paquete no habilita esas unidades. Chezmoi las habilita después, y 
 
 ## Quién aplica esto en la PC
 
-`haku`, con chezmoi y raíz en `dotfiles/`, es quien instala los dos paquetes y corre el dúo de carpetas.
+`haku`, con `chezmoi` y raíz en `dotfiles/` (`.chezmoidata/*.yaml` + `.chezmoiscripts/` con `run_onchange_`), orquesta los dos paquetes y el dúo de carpetas:
 
-1. Deja `~/.config/rclone/rclone.conf` apuntando a `/etc/rclone/rclone.conf`.
-2. Si `shared_dir` es menor que `0.3.4`, lo construye desde `aur-shared_dir-arch`. Si `synchub` es menor que `0.1.0-2`, lo construye desde `aur-synchub-arch`.
-3. Corre `sudo shared_dir --slice --no-monitoring` y deja el enlace de rclone en `/etc/skel`.
+1. Instala o actualiza `shared_dir` (`>= 0.3.5` desde `aur-shared_dir-arch`) y `synchub` (`>= 0.1.0-3` desde `aur-synchub-arch`, que deja `/etc/skel/.config/rclone/rclone.conf`).
+2. Corre `sudo shared_dir --slice --no-monitoring`.
+3. Deja `~/.config/rclone/rclone.conf` apuntando a `/etc/rclone/rclone.conf`.
 4. Habilita y arranca los watchers de permisos, después de que existan las seis raíces vigiladas.
 5. Habilita el montaje de Google Drive si existe `/z-drive/cloud`. Lo arranca solo si `/etc/rclone/rclone.conf` define `[gdrive]`.
 

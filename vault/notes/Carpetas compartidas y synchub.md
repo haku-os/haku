@@ -20,7 +20,7 @@ Esta nota dice qué queda en la PC si se corre el runbook de `haku` en la rama `
 
 Los datos del slice son declarativos en `dotfiles/.chezmoidata/` (`duos.yaml` y `storage.yaml`) y los scripts `run_onchange_` viven bajo `dotfiles/.chezmoiscripts/` compartiendo `dotfiles/.chezmoitemplates/haku-lib.sh`. Si los manifiestos no cambian, `chezmoi apply` termina sin re-ejecutarlos; cualquier cambio de versión o unidad dispara solo las fases afectadas.
 
-1. `dotfiles/.chezmoiscripts/00-duos/run_onchange_before_10-install-duos.sh.tmpl` instala o actualiza `shared_dir` (`>= 0.3.4` desde `haku-os/aur-shared_dir-arch`) y `synchub` (`>= 0.1.0-3` desde `haku-os/aur-synchub-arch`, que también deja `/etc/skel/.config/rclone/rclone.conf -> /etc/rclone/rclone.conf`).
+1. `dotfiles/.chezmoiscripts/00-duos/run_onchange_before_10-install-duos.sh.tmpl` instala o actualiza `shared_dir` (`>= 0.3.5` desde `haku-os/aur-shared_dir-arch`) y `synchub` (`>= 0.1.0-3` desde `haku-os/aur-synchub-arch`, que también deja `/etc/skel/.config/rclone/rclone.conf -> /etc/rclone/rclone.conf`).
 2. `dotfiles/.chezmoiscripts/10-storage/run_onchange_before_20-converge-shared-dirs.sh.tmpl` corre `sudo shared_dir --slice --no-monitoring` antes de aplicar dotfiles de usuario.
 3. `dotfiles/dot_config/rclone/symlink_rclone.conf` deja `~/.config/rclone/rclone.conf` apuntando a `/etc/rclone/rclone.conf`.
 4. `dotfiles/.chezmoiscripts/10-storage/run_onchange_after_25-enable-watchers.sh.tmpl` exige que existan las 6 rutas declaradas en `storage.yaml` y ejecuta `systemctl enable --now` sobre sus servicios y timers de permisos.
@@ -111,12 +111,12 @@ En cada home de un miembro de `wheel`, excepto `root`, y en `/etc/skel`:
 
 Si el enlace ya existe, se reemplaza. En cada home, esos enlaces y sus carpetas padre quedan a nombre de ese usuario.
 
-Chezmoi deja además:
+Enlaces de configuración de `rclone`:
 
-| Enlace | Destino |
-| --- | --- |
-| `~/.config/rclone/rclone.conf` | `/etc/rclone/rclone.conf` |
-| `/etc/skel/.config/rclone/rclone.conf` | `/etc/rclone/rclone.conf` |
+| Enlace | Destino | Quién lo entrega |
+| --- | --- | --- |
+| `~/.config/rclone/rclone.conf` | `/etc/rclone/rclone.conf` | `chezmoi` (`dotfiles/dot_config/rclone/symlink_rclone.conf`) |
+| `/etc/skel/.config/rclone/rclone.conf` | `/etc/rclone/rclone.conf` | paquete `synchub` (`haku-os/aur-synchub-arch`, `synchub.install`) |
 
 ## Wrappers, Android y Git
 

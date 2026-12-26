@@ -3,7 +3,7 @@
 # instalada es menor a min_version.
 duos:
   - name: shared_dir
-    min_version: "0.3.4"
+    min_version: "0.3.5"
     repo: "https://github.com/haku-os/aur-shared_dir-arch.git"
     branch: "master"
   - name: synchub
