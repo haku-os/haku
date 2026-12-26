@@ -1103,7 +1103,7 @@ else
     '^mkdir -p "$ART_DIR"$ en run_onchange_after_install-pixel-art.sh' \
     -E
   assert_grep_absent \
-    "$RF_DOTFILES_ROOT/dot_local/bin/executable_clavis-screenshot-annotate.sh" \
+    "$REPO_ROOT/dotfiles/dot_local/bin/executable_clavis-screenshot-annotate.sh" \
     '^mkdir -p /zt$' \
     '^mkdir -p /zt$ en executable_clavis-screenshot-annotate.sh' \
     -E
